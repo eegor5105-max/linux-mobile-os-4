@@ -1,0 +1,6 @@
+{
+  "name": "Linux Mobile OS 4.0",
+  "description": "Интерактивная веб-оболочка Linux Mobile OS 4.0 с виртуальной файловой системой, центром уведомлений, магазином приложений, живой погодой и Luna AI 2.0.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

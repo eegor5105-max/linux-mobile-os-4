@@ -1,0 +1,220 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --font-display: "Outfit", system-ui, -apple-system, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --accent: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.2);
+  --glass-blur: 22px;
+  --icon-radius: 26%;
+
+  /* Light theme semantic surfaces */
+  --os-surface: rgba(248, 250, 252, 0.94);
+  --os-card: rgba(255, 255, 255, 0.8);
+  --os-card-strong: rgba(255, 255, 255, 0.92);
+  --os-input: rgba(255, 255, 255, 0.94);
+  --os-border: rgba(15, 23, 42, 0.12);
+  --os-border-strong: rgba(15, 23, 42, 0.2);
+  --os-text: #0f172a;
+  --os-muted: #475569;
+  --os-chip: rgba(15, 23, 42, 0.06);
+  --os-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 10px 28px rgba(15, 23, 42, 0.12);
+  --os-status-fg: #0f172a;
+
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --bounce: cubic-bezier(0.34, 1.38, 0.64, 1);
+}
+
+.dark {
+  --os-surface: rgba(7, 11, 20, 0.95);
+  --os-card: rgba(15, 23, 42, 0.68);
+  --os-card-strong: rgba(15, 23, 42, 0.86);
+  --os-input: rgba(15, 23, 42, 0.88);
+  --os-border: rgba(255, 255, 255, 0.13);
+  --os-border-strong: rgba(255, 255, 255, 0.24);
+  --os-text: #f8fafc;
+  --os-muted: #94a3b8;
+  --os-chip: rgba(255, 255, 255, 0.09);
+  --os-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 14px 36px rgba(0, 0, 0, 0.32);
+  --os-status-fg: #f8fafc;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-body);
+  color: var(--os-text);
+  background: #04070f;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.os-glass {
+  background: var(--os-card);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--os-border);
+  box-shadow: var(--os-shadow);
+}
+
+.os-glass-strong {
+  background: var(--os-card-strong);
+  backdrop-filter: blur(calc(var(--glass-blur) + 4px));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 4px));
+  border: 1px solid var(--os-border);
+  box-shadow: var(--os-shadow);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Built-in procedural wallpapers */
+.wp-indigo {
+  background:
+    radial-gradient(ellipse 80% 55% at 20% 18%, rgba(56, 189, 248, 0.38) 0%, transparent 60%),
+    radial-gradient(ellipse 75% 60% at 85% 82%, rgba(99, 102, 241, 0.44) 0%, transparent 60%),
+    linear-gradient(160deg, #070d1f 0%, #111c3d 52%, #050812 100%);
+}
+
+.wp-ocean {
+  background:
+    radial-gradient(circle at 75% 22%, rgba(45, 212, 191, 0.42) 0%, transparent 50%),
+    radial-gradient(circle at 18% 82%, rgba(14, 165, 233, 0.36) 0%, transparent 55%),
+    linear-gradient(170deg, #04131c 0%, #0a2538 55%, #020911 100%);
+}
+
+.wp-ember {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 85%, rgba(249, 115, 22, 0.42) 0%, transparent 58%),
+    radial-gradient(ellipse 65% 50% at 20% 20%, rgba(190, 24, 93, 0.32) 0%, transparent 55%),
+    linear-gradient(165deg, #140c1e 0%, #2a132b 52%, #0b0710 100%);
+}
+
+.wp-forest {
+  background:
+    radial-gradient(ellipse 75% 55% at 80% 25%, rgba(34, 197, 94, 0.28) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 55% at 15% 80%, rgba(16, 185, 129, 0.26) 0%, transparent 55%),
+    linear-gradient(170deg, #061412 0%, #0f2924 52%, #040b0a 100%);
+}
+
+/* Keyframes (compositor-only) */
+@keyframes osFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes lunaFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes lunaAuroraRise {
+  0% {
+    opacity: 0;
+    transform: translateY(45%) scale(0.86);
+  }
+  45% {
+    opacity: 0.95;
+    transform: translateY(-4%) scale(1.06);
+  }
+  100% {
+    opacity: 0.15;
+    transform: translateY(-18%) scale(1.18);
+  }
+}
+
+@keyframes lunaWaveOut {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes lunaOrbit {
+  0% {
+    opacity: 0;
+    transform: scale(0.5) rotate(-80deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1) rotate(60deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3) rotate(290deg);
+  }
+}
+
+.anim-fade-up {
+  animation: osFadeUp 0.36s var(--spring) backwards;
+}
+
+.anim-luna-float {
+  animation: lunaFloat 3.6s ease-in-out infinite;
+}
+
+/* Adaptive icon modes */
+.os-icon-box {
+  border-radius: var(--icon-radius);
+  transition:
+    border-radius 0.28s var(--spring),
+    transform 0.18s var(--bounce),
+    background 0.22s ease,
+    color 0.22s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

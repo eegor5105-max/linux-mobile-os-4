@@ -1,0 +1,2370 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Linux Mobile 3.5</title>
+<style>
+  :root {
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.22);
+    --bg-card: rgba(15, 23, 42, 0.72);
+    --bg-card-strong: rgba(15, 23, 42, 0.88);
+    --bg-surface: rgba(2, 6, 23, 0.94);
+    --bg-input: rgba(15, 23, 42, 0.9);
+    --border: rgba(255, 255, 255, 0.14);
+    --border-strong: rgba(255, 255, 255, 0.26);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --glass-blur: 20px;
+    --msg-bot-bg: rgba(30, 41, 59, 0.94);
+    --msg-user-bg: linear-gradient(135deg, #2563eb, #3b82f6);
+    --chip-bg: rgba(255, 255, 255, 0.1);
+    --diag-bg: rgba(2, 6, 23, 0.9);
+    --diag-text: #cbd5e1;
+    --icon-radius: 28%;
+    --shadow-soft: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 32px rgba(0, 0, 0, 0.28);
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --bounce: cubic-bezier(0.34, 1.4, 0.64, 1);
+    --smooth: cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+  body.light-theme {
+    --bg-card: rgba(255, 255, 255, 0.82);
+    --bg-card-strong: rgba(255, 255, 255, 0.94);
+    --bg-surface: rgba(241, 245, 249, 0.97);
+    --bg-input: rgba(255, 255, 255, 0.96);
+    --border: rgba(15, 23, 42, 0.12);
+    --border-strong: rgba(15, 23, 42, 0.2);
+    --text: #0f172a;
+    --muted: #475569;
+    --msg-bot-bg: rgba(226, 232, 240, 0.95);
+    --chip-bg: rgba(255, 255, 255, 0.78);
+    --diag-bg: rgba(226, 232, 240, 0.95);
+    --diag-text: #1e293b;
+    --shadow-soft: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 10px 28px rgba(15, 23, 42, 0.12);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  input, textarea, select { user-select: text; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #020617; color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Wallpapers */
+  #os-bg, #lock-screen {
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    transition:
+      background 0.55s ease,
+      transform 0.56s var(--spring),
+      opacity 0.42s ease,
+      filter 0.42s ease;
+    will-change: transform, opacity;
+  }
+  #os-bg { position: fixed; inset: 0; z-index: 0; }
+  #os-bg::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(2,6,23,0.18) 0%, transparent 40%, rgba(2,6,23,0.32) 100%);
+  }
+  .wp-midnight { background: radial-gradient(circle at 20% 20%, #1e3a8a 0%, #0f172a 45%, #020617 100%); }
+  .wp-aurora { background: radial-gradient(circle at 80% 15%, #0d9488 0%, #1e1b4b 50%, #09090b 100%); }
+  .wp-sunset { background: linear-gradient(135deg, #4c1d95 0%, #be185d 50%, #f97316 100%); }
+  .wp-cyber { background: radial-gradient(circle at 50% 0%, #06b6d4 0%, #1e1b4b 55%, #020617 100%); }
+  .wp-abstract {
+    background:
+      radial-gradient(circle at 18% 28%, rgba(56,189,248,0.62) 0%, transparent 42%),
+      radial-gradient(circle at 82% 72%, rgba(168,85,247,0.62) 0%, transparent 45%),
+      linear-gradient(160deg, #0b1120 0%, #172554 50%, #020617 100%);
+  }
+  .wp-waves {
+    background:
+      repeating-radial-gradient(circle at 0% 100%, rgba(56,189,248,0.16) 0px, rgba(56,189,248,0.16) 18px, transparent 19px, transparent 38px),
+      linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #312e81 100%);
+  }
+  .wp-crystal {
+    background: conic-gradient(from 140deg at 60% 40%, #020617, #1e293b, #38bdf8, #4f46e5, #0f172a, #020617);
+  }
+  .wp-custom { background-color: #020617; }
+
+  /* 4-phase Boot Screen */
+  #boot-screen {
+    position: fixed; inset: 0; z-index: 9999; background: #000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: opacity 0.65s var(--smooth), visibility 0.65s ease, transform 0.65s var(--spring);
+  }
+  #boot-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(1.04); }
+  .boot-stage { position: relative; display: flex; align-items: center; justify-content: center; height: 140px; width: 100%; }
+  .boot-oval {
+    position: absolute; width: 120px; height: 42px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.92);
+    box-shadow: 0 0 32px rgba(167,139,250,0.95), inset 0 0 18px rgba(56,189,248,0.75);
+    opacity: 0; transform: scale(0.4); transition: all 0.85s var(--spring);
+  }
+  .boot-oval.phase-1 { opacity: 1; transform: scale(1); }
+  .boot-oval.phase-2 { width: 96px; height: 96px; border-radius: 50%; border-width: 5px; }
+  .boot-oval.phase-3 { opacity: 0; transform: scale(0.25); }
+  .boot-wordmark {
+    font-size: 30px; font-weight: 700; color: #f8fafc;
+    opacity: 0; transform: translateY(12px) scale(0.94);
+    transition: all 0.8s var(--spring); text-align: center;
+  }
+  .boot-wordmark.show { opacity: 1; transform: translateY(0) scale(1); }
+  .boot-o { color: var(--accent); text-shadow: 0 0 22px rgba(56,189,248,0.9); }
+  .boot-underline {
+    height: 3px; width: 0; margin: 10px auto 0; border-radius: 99px;
+    background: linear-gradient(90deg, transparent, #38bdf8, transparent); transition: width 0.85s var(--spring);
+  }
+  .boot-underline.show { width: 132px; }
+  .boot-tux {
+    position: absolute; bottom: 38px; opacity: 0; transform: translateY(12px) scale(0.94);
+    transition: opacity 0.8s var(--smooth), transform 0.8s var(--spring);
+  }
+  .boot-tux.show { opacity: 0.95; transform: translateY(0) scale(1); }
+
+  #brightness-overlay {
+    position: fixed; inset: 0; z-index: 9000; pointer-events: none;
+    background: #000; opacity: 0; transition: opacity 0.18s ease;
+  }
+  .torch-on-banner {
+    position: fixed; inset: 0; z-index: 8500; pointer-events: none;
+    box-shadow: inset 0 0 130px rgba(254,249,195,0.6); opacity: 0; transition: opacity 0.3s ease;
+  }
+  .torch-on-banner.on { opacity: 1; }
+
+  /* Opaque Lock Screen with silky unlock */
+  #lock-screen {
+    position: fixed; inset: 0; z-index: 500;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 44px 18px 28px; background-color: #020617; color: #f8fafc;
+  }
+  #lock-screen.unlocked {
+    transform: translateY(-104%) scale(0.96);
+    opacity: 0; pointer-events: none;
+    filter: blur(8px);
+  }
+  .lock-top { display: flex; justify-content: space-between; align-items: center; }
+  .lock-pill-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(15,23,42,0.62); backdrop-filter: blur(var(--glass-blur));
+    color: #f8fafc; font-size: 12px; font-weight: 600; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
+    transition: transform 0.2s var(--bounce), background 0.2s ease;
+  }
+  .lock-pill-btn:active { transform: scale(0.92); }
+  .gear-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(15,23,42,0.62); backdrop-filter: blur(var(--glass-blur));
+    color: #fff; font-size: 16px; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
+    transition: transform 0.25s var(--bounce);
+  }
+  .gear-btn:active { transform: scale(0.88) rotate(24deg); }
+  .lock-clock-wrap {
+    text-align: center; margin: 6px auto 0; max-width: 340px;
+    display: flex; flex-direction: column; align-items: center;
+    transition: transform 0.45s var(--spring), opacity 0.35s ease;
+  }
+  .lock-clock-wrap.font-sans #lock-time { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .lock-clock-wrap.font-serif #lock-time { font-family: Georgia, "Times New Roman", serif; }
+  .lock-clock-wrap.font-mono #lock-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .lock-clock-wrap.font-display #lock-time { font-family: "Trebuchet MS", system-ui, sans-serif; font-weight: 800; }
+
+  #lock-time { font-weight: 800; line-height: 0.94; letter-spacing: -2px; transition: all 0.32s var(--spring); text-shadow: 0 8px 28px rgba(0,0,0,0.45); }
+  .lock-hh, .lock-mm { display: block; }
+  .lock-sec {
+    display: inline-block; font-size: 18px; font-weight: 600; letter-spacing: 0;
+    opacity: 0.88; margin-top: 6px; padding: 2px 10px; border-radius: 999px;
+    background: rgba(15,23,42,0.55); border: 1px solid rgba(255,255,255,0.18);
+    transition: all 0.25s var(--spring);
+  }
+  .size-standard #lock-time { font-size: 76px; line-height: 0.96; }
+  .size-tall #lock-time { font-size: 116px; line-height: 0.86; }
+  .size-wide #lock-time { font-size: 64px; letter-spacing: 2px; display: flex; align-items: center; gap: 4px; }
+  .size-wide .lock-hh, .size-wide .lock-mm { display: inline; }
+  .size-wide .lock-colon { display: inline !important; line-height: 1 !important; font-size: 0.85em !important; }
+  .size-tall .lock-colon, .size-standard .lock-colon { display: block; line-height: 0.35; font-size: 0.42em; }
+  #lock-date { font-size: 15px; color: rgba(255,255,255,0.94); margin-top: 12px; font-weight: 500; text-shadow: 0 2px 10px rgba(0,0,0,0.55); }
+  .style-neon #lock-time { text-shadow: 0 0 22px var(--accent), 0 0 42px var(--accent); }
+  .style-minimal #lock-time { font-weight: 200; }
+  .style-terminal #lock-time { font-family: ui-monospace, monospace; color: var(--accent); }
+  .style-outline #lock-time { color: transparent; -webkit-text-stroke: 2px var(--accent); }
+  .style-gradient #lock-time {
+    background: linear-gradient(135deg, #ffffff 0%, var(--accent) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .lock-bottom-stack { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 100%; }
+  /* Smooth animated lock panel */
+  .lock-panel {
+    width: 100%; background: rgba(15,23,42,0.9);
+    backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 26px; padding: 14px; max-height: 0; opacity: 0;
+    overflow: hidden; pointer-events: none;
+    transform: translateY(22px) scale(0.96);
+    transition:
+      max-height 0.42s var(--spring),
+      opacity 0.28s ease,
+      transform 0.42s var(--spring),
+      padding 0.3s ease;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 20px 44px rgba(0,0,0,0.45);
+  }
+  .lock-panel.open {
+    max-height: 56vh; opacity: 1; overflow-y: auto; pointer-events: auto;
+    transform: translateY(0) scale(1); padding: 14px;
+  }
+  .lock-panel:not(.open) { padding-top: 0; padding-bottom: 0; border-width: 0; }
+  .lock-panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .lock-panel-grid { display: flex; flex-direction: column; gap: 9px; }
+  .lock-sec-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin-bottom: 4px; }
+  .lock-handle { width: 44px; height: 5px; border-radius: 99px; background: rgba(255,255,255,0.35); margin: 0 auto 10px; }
+  .lock-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .lock-row::-webkit-scrollbar { display: none; }
+
+  .chip {
+    flex: 0 0 auto; padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--chip-bg); backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--border); color: var(--text); cursor: pointer;
+    transition: transform 0.2s var(--bounce), background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
+  }
+  .chip:active { transform: scale(0.91); }
+  .lock-panel .chip { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.16); color: #f8fafc; }
+  .chip.active, .lock-panel .chip.active {
+    background: var(--accent); color: #020617; font-weight: 700; border-color: transparent;
+    box-shadow: 0 4px 14px var(--accent-soft);
+  }
+  .color-dot {
+    width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45);
+    cursor: pointer; flex: 0 0 auto; transition: transform 0.22s var(--bounce), box-shadow 0.2s ease;
+  }
+  .color-dot:active { transform: scale(0.84); }
+  .color-dot.selected { border-color: #fff; transform: scale(1.1); box-shadow: 0 0 0 2px var(--accent); }
+  #unlock-btn {
+    width: 100%; padding: 15px; border-radius: 22px; border: none;
+    background: var(--accent); color: #020617; font-size: 16px; font-weight: 700; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 10px 28px rgba(0,0,0,0.35);
+    transition: transform 0.22s var(--bounce), box-shadow 0.25s ease;
+  }
+  #unlock-btn:active { transform: scale(0.96); }
+
+  /* Status Bar */
+  #status-bar {
+    position: fixed; top: 0; left: 0; right: 0; height: 34px; z-index: 400;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+    font-size: 12px; font-weight: 700; color: #f8fafc;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.65);
+    background: linear-gradient(to bottom, rgba(2,6,23,0.52), transparent); cursor: pointer;
+  }
+
+  /* Pull-Down Control Center / Notification Shade */
+  #shade-backdrop {
+    position: fixed; inset: 0; z-index: 590; background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(0px);
+    opacity: 0; pointer-events: none; transition: opacity 0.32s ease, backdrop-filter 0.32s ease;
+  }
+  #shade-backdrop.open { opacity: 1; pointer-events: auto; backdrop-filter: blur(6px); }
+  #control-center {
+    position: fixed; top: 0; left: 0; right: 0; max-height: 92vh; z-index: 600;
+    background: var(--bg-surface); backdrop-filter: blur(var(--glass-blur));
+    border-bottom-left-radius: 30px; border-bottom-right-radius: 30px;
+    border-bottom: 1px solid var(--border);
+    transform: translateY(-102%); opacity: 0.9;
+    transition: transform 0.44s var(--spring), opacity 0.3s ease;
+    padding: 36px 16px 16px; display: flex; flex-direction: column; gap: 12px; color: var(--text);
+    overflow-y: auto; box-shadow: 0 22px 54px rgba(0,0,0,0.5);
+  }
+  #control-center.open { transform: translateY(0); opacity: 1; }
+  .shade-top-pills { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+  .shade-pill {
+    padding: 6px 12px; border-radius: 999px; background: var(--chip-bg);
+    border: 1px solid var(--border); color: var(--text); cursor: pointer; font-weight: 600;
+    transition: transform 0.2s var(--bounce);
+  }
+  .shade-pill:active { transform: scale(0.9); }
+  .cc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .cc-btn {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 12px 6px; text-align: center; font-size: 11px; font-weight: 600;
+    color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform 0.22s var(--bounce), background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+  }
+  .cc-btn:active { transform: scale(0.9); }
+  .cc-btn .cc-ico { font-size: 18px; transition: transform 0.22s var(--bounce); }
+  .cc-btn.on .cc-ico { transform: scale(1.1); }
+  .cc-btn.on {
+    background: var(--accent); color: #020617; font-weight: 700; border-color: transparent;
+    box-shadow: 0 6px 18px var(--accent-soft);
+  }
+  .cc-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 14px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+  }
+  .cc-card input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 8px; }
+  .shade-notif {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+  }
+  .shade-handle { width: 42px; height: 5px; border-radius: 99px; background: var(--muted); opacity: 0.45; margin: 4px auto 0; cursor: pointer; }
+
+  /* 3-Screen Pager */
+  #pager {
+    position: fixed; inset: 0; z-index: 100; display: flex; overflow-x: auto;
+    scroll-snap-type: x mandatory; scrollbar-width: none; padding-top: 38px; padding-bottom: 72px;
+    scroll-behavior: smooth;
+  }
+  #pager::-webkit-scrollbar { display: none; }
+  .page {
+    flex: 0 0 100vw; width: 100vw; height: 100%; scroll-snap-align: start;
+    padding: 12px 16px 36px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  }
+
+  /* Entrance Stagger Animation */
+  @keyframes cardFadeUp {
+    from { opacity: 0; transform: translateY(14px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .card, .tile, .app-item, .lc-chat-row {
+    animation: cardFadeUp 0.42s var(--spring) backwards;
+  }
+  .tile:nth-child(1), .app-item:nth-child(1) { animation-delay: 0.04s; }
+  .tile:nth-child(2), .app-item:nth-child(2) { animation-delay: 0.08s; }
+  .tile:nth-child(3), .app-item:nth-child(3) { animation-delay: 0.12s; }
+  .tile:nth-child(4), .app-item:nth-child(4) { animation-delay: 0.16s; }
+  .app-item:nth-child(5) { animation-delay: 0.2s; }
+  .app-item:nth-child(6) { animation-delay: 0.24s; }
+  .app-item:nth-child(7) { animation-delay: 0.28s; }
+
+  /* Frosted Header Pills */
+  .page-header-bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .page-title-pill {
+    margin: 0; font-size: 20px; font-weight: 800; padding: 7px 16px; border-radius: 999px;
+    background: var(--bg-card); backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--border); color: var(--text); box-shadow: var(--shadow-soft);
+  }
+  .status-pill {
+    display: inline-block; align-self: flex-start; font-size: 11px; font-weight: 700;
+    padding: 4px 11px; border-radius: 999px;
+    background: var(--bg-card); backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--border); color: var(--muted);
+  }
+
+  .card {
+    background: var(--bg-card); backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--border); border-radius: 22px; padding: 16px;
+    box-shadow: var(--shadow-soft);
+    transition: transform 0.25s var(--spring), border-color 0.25s ease;
+  }
+  .news-card { display: block; text-decoration: none; color: inherit; transition: transform 0.22s var(--bounce); }
+  .news-card:active { transform: scale(0.97); }
+  .news-tag {
+    display: inline-block; font-size: 10px; font-weight: 800; padding: 3px 9px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent); margin-bottom: 6px;
+  }
+  .news-meta { font-size: 11px; color: var(--muted); margin-top: 8px; display: flex; justify-content: space-between; }
+
+  .home-hero { display: flex; align-items: center; justify-content: space-between; }
+  .home-time { font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -1.5px; }
+  .home-date { font-size: 13px; color: var(--muted); margin-top: 5px; font-weight: 500; }
+  .weather-temp { font-size: 30px; font-weight: 800; color: var(--accent); text-align: right; }
+  .weather-city { font-size: 12px; color: var(--muted); text-align: right; font-weight: 500; }
+
+  /* Adaptive Linux Mobile Icons */
+  .os-icon {
+    width: 48px; height: 48px; display: grid; place-items: center; flex: 0 0 auto;
+    border-radius: var(--icon-radius);
+    transition: border-radius 0.3s var(--spring), background 0.3s ease, color 0.3s ease, transform 0.22s var(--bounce), box-shadow 0.25s ease;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 6px 16px rgba(0,0,0,0.22);
+    border: 1px solid rgba(255,255,255,0.18);
+  }
+  .os-icon svg { width: 24px; height: 24px; display: block; }
+  .os-icon.sm { width: 34px; height: 34px; }
+  .os-icon.sm svg { width: 18px; height: 18px; }
+  .os-icon.lg { width: 58px; height: 58px; margin: 0 auto 8px; }
+  .os-icon.lg svg { width: 28px; height: 28px; }
+
+  body.icon-mode-colorful .os-icon[data-app="luna"] { background: linear-gradient(135deg, #6366f1, #38bdf8, #a855f7); color: #fff; }
+  body.icon-mode-colorful .os-icon[data-app="settings"] { background: linear-gradient(135deg, #475569, #334155); color: #f8fafc; }
+  body.icon-mode-colorful .os-icon[data-app="store"] { background: linear-gradient(135deg, #10b981, #06b6d4); color: #fff; }
+  body.icon-mode-colorful .os-icon[data-app="terminal"] { background: linear-gradient(135deg, #0f172a, #1e293b); color: #38bdf8; }
+  body.icon-mode-colorful .os-icon[data-app="calc"] { background: linear-gradient(135deg, #f97316, #f59e0b); color: #fff; }
+  body.icon-mode-colorful .os-icon[data-app="notes"] { background: linear-gradient(135deg, #eab308, #f59e0b); color: #0f172a; }
+  body.icon-mode-colorful .os-icon[data-app="messenger"] { background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; }
+
+  body.icon-mode-themed .os-icon {
+    background: var(--accent-soft); color: var(--accent);
+    border: 1.5px solid var(--accent); box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+  }
+  body.icon-mode-dark .os-icon {
+    background: rgba(15, 23, 42, 0.84); color: var(--accent);
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  body.icon-mode-light .os-icon {
+    background: rgba(255, 255, 255, 0.9); color: #0f172a;
+    border: 1px solid rgba(15,23,42,0.14);
+  }
+
+  .tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile {
+    background: var(--bg-card); backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--border); border-radius: 22px;
+    padding: 16px 14px; display: flex; align-items: center; gap: 12px; cursor: pointer;
+    font-weight: 700; font-size: 14px; box-shadow: var(--shadow-soft);
+    transition: transform 0.22s var(--bounce), border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .tile:active { transform: scale(0.93); border-color: var(--border-strong); }
+  .tile:active .os-icon { transform: scale(1.1) rotate(-3deg); }
+
+  .app-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .app-item {
+    background: var(--bg-card); backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--border); border-radius: 22px;
+    padding: 14px 8px; text-align: center; cursor: pointer; font-size: 12px; font-weight: 600;
+    box-shadow: var(--shadow-soft); transition: transform 0.22s var(--bounce);
+  }
+  .app-item:active { transform: scale(0.91); }
+  .app-item:active .os-icon { transform: scale(1.12); }
+
+  .search-input, .field-input, .field-select {
+    width: 100%; padding: 12px 15px; border-radius: 16px; border: 1px solid var(--border);
+    background: var(--bg-input); backdrop-filter: blur(var(--glass-blur));
+    color: var(--text); font-size: 14px; outline: none;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .search-input:focus, .field-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  /* Page Dots & Bottom Nav Bar */
+  #page-dots { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 200; display: flex; gap: 8px; }
+  .dot {
+    width: 7px; height: 7px; border-radius: 99px; background: rgba(255,255,255,0.42);
+    transition: all 0.32s var(--spring); box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  }
+  .dot.active { width: 24px; background: var(--accent); box-shadow: 0 0 10px var(--accent-soft); }
+
+  #bottom-nav {
+    position: fixed; left: 12px; right: 12px; bottom: 10px; height: 54px; z-index: 350;
+    display: flex; align-items: center; justify-content: space-around;
+    background: var(--bg-card-strong); backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--border); border-radius: 28px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .nav-btn {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 16px; border-radius: 999px; border: none; background: transparent;
+    color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s var(--bounce);
+  }
+  .nav-btn:active { transform: scale(0.88); background: var(--chip-bg); }
+  .nav-badge {
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+    background: var(--accent); color: #020617; font-size: 11px; font-weight: 800;
+    display: inline-grid; place-items: center;
+    transition: transform 0.25s var(--bounce);
+  }
+
+  /* Living Floating Luna AI Button */
+  #ai-fab {
+    position: fixed; right: 18px; bottom: 78px; z-index: 300; width: 54px; height: 54px;
+    border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.28);
+    background: linear-gradient(135deg, #4f46e5, #06b6d4, #a855f7);
+    color: #fff; display: grid; place-items: center; cursor: pointer;
+    box-shadow: 0 8px 26px rgba(56,189,248,0.45), 0 0 0 0 rgba(168, 85, 247, 0.55);
+    animation: fabFloat 3.4s ease-in-out infinite;
+    transition: transform 0.22s var(--bounce);
+  }
+  #ai-fab:active { transform: scale(0.88); animation: none; }
+  #ai-fab.hidden { display: none !important; }
+  @keyframes fabFloat {
+    0%, 100% {
+      transform: translateY(0) scale(1);
+      box-shadow: 0 8px 26px rgba(56,189,248,0.45), 0 0 0 0 rgba(168,85,247,0.4);
+    }
+    50% {
+      transform: translateY(-5px) scale(1.05);
+      box-shadow: 0 14px 34px rgba(168,85,247,0.6), 0 0 0 12px rgba(168,85,247,0);
+    }
+  }
+
+  /* Multi-Tab App Windows (silky spring morph) */
+  .app-window {
+    position: fixed; inset: 0; z-index: 700;
+    background: var(--bg-surface); backdrop-filter: blur(var(--glass-blur));
+    display: flex; flex-direction: column;
+    border-radius: 34px;
+    transform: translateY(100%) scale(0.88); opacity: 0; pointer-events: none;
+    transition:
+      transform 0.44s var(--spring),
+      opacity 0.28s ease,
+      border-radius 0.44s var(--spring);
+    will-change: transform, opacity;
+    color: var(--text); padding-bottom: 64px;
+  }
+  .app-window.open {
+    border-radius: 0px;
+    transform: translateY(0) scale(1); opacity: 1; pointer-events: auto;
+  }
+  .sheet-head {
+    padding: 40px 14px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border-bottom: 1px solid var(--border); background: var(--bg-card);
+  }
+  .sheet-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .close-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--chip-bg); color: var(--text); font-size: 16px; cursor: pointer;
+    display: grid; place-items: center; flex: 0 0 auto;
+    transition: transform 0.2s var(--bounce), background 0.2s ease;
+  }
+  .close-btn:active { transform: scale(0.86); }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
+
+  /* Luna AI 2.0 Flagship Activation Animation */
+  #luna-activation {
+    position: fixed; inset: 0; z-index: 880; pointer-events: none;
+    opacity: 0; visibility: hidden;
+    background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(0px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s ease, backdrop-filter 0.42s ease;
+  }
+  #luna-activation.active {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    backdrop-filter: blur(28px);
+  }
+  .luna-edge-glow {
+    position: absolute; inset: 0; opacity: 0; pointer-events: none;
+    box-shadow:
+      inset 0 0 90px rgba(56, 189, 248, 0.48),
+      inset 0 -140px 160px rgba(139, 92, 246, 0.5),
+      inset 0 0 180px rgba(236, 72, 153, 0.24);
+    transition: opacity 0.5s ease;
+  }
+  #luna-activation.active .luna-edge-glow { opacity: 1; }
+  .luna-aurora {
+    position: absolute; left: -25%; right: -25%; bottom: -45%; height: 95%;
+    background:
+      radial-gradient(ellipse 60% 55% at 30% 85%, rgba(56,189,248,0.88) 0%, transparent 65%),
+      radial-gradient(ellipse 55% 60% at 70% 80%, rgba(168,85,247,0.85) 0%, transparent 65%),
+      radial-gradient(ellipse 45% 45% at 50% 95%, rgba(236,72,153,0.6) 0%, transparent 60%);
+    filter: blur(42px);
+    transform: translateY(55%) scale(0.85);
+    opacity: 0;
+  }
+  #luna-activation.active .luna-aurora {
+    animation: lunaAuroraRise 1.05s var(--spring) forwards;
+  }
+  .luna-core {
+    position: relative; z-index: 2; width: 176px; height: 176px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .luna-pulse-wave {
+    position: absolute; inset: 14px; border-radius: 50%;
+    border: 1.5px solid rgba(56, 189, 248, 0.72);
+    opacity: 0; transform: scale(0.5);
+  }
+  #luna-activation.active .luna-pulse-wave.w1 { animation: lunaWaveOut 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  #luna-activation.active .luna-pulse-wave.w2 { animation: lunaWaveOut 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards; border-color: rgba(168, 85, 247, 0.78); }
+  .luna-orbit {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0deg, #38bdf8 80deg, #a855f7 170deg, #ec4899 240deg, transparent 310deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    opacity: 0; transform: scale(0.5) rotate(-60deg);
+    filter: drop-shadow(0 0 12px rgba(99, 102, 241, 0.78));
+  }
+  #luna-activation.active .luna-orbit {
+    animation: lunaOrbitSpin 1.05s var(--spring) forwards;
+  }
+  .luna-orbit-inner {
+    position: absolute; inset: 16px; border-radius: 50%;
+    border: 1.5px dashed rgba(255, 255, 255, 0.45);
+    opacity: 0;
+  }
+  #luna-activation.active .luna-orbit-inner {
+    animation: lunaOrbitReverse 1.1s var(--spring) forwards;
+  }
+  .luna-spark {
+    position: absolute; width: 6px; height: 6px; border-radius: 50%;
+    background: #e0f2fe;
+    box-shadow: 0 0 12px #38bdf8, 0 0 20px #a855f7;
+    opacity: 0;
+  }
+  #luna-activation.active .luna-spark.s1 { animation: sparkFly1 0.95s ease-out 0.12s forwards; }
+  #luna-activation.active .luna-spark.s2 { animation: sparkFly2 0.95s ease-out 0.18s forwards; }
+  #luna-activation.active .luna-spark.s3 { animation: sparkFly3 0.95s ease-out 0.15s forwards; }
+  #luna-activation.active .luna-spark.s4 { animation: sparkFly4 0.95s ease-out 0.2s forwards; }
+
+  .luna-orb {
+    position: relative; width: 92px; height: 92px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.3), rgba(15,23,42,0.88) 65%);
+    border: 1px solid rgba(255,255,255,0.28);
+    box-shadow:
+      0 0 40px rgba(56, 189, 248, 0.55),
+      0 0 80px rgba(139, 92, 246, 0.4),
+      inset 0 0 24px rgba(56, 189, 248, 0.25);
+    display: grid; place-items: center;
+    opacity: 0; transform: scale(0.35);
+  }
+  #luna-activation.active .luna-orb { animation: lunaOrbPop 0.95s var(--spring) forwards; }
+  .luna-orb svg { width: 48px; height: 48px; filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.9)); }
+  #luna-activation.active .luna-orb svg { animation: lunaStarSpin 1.1s var(--spring) forwards; }
+  .luna-text-block {
+    position: relative; z-index: 2; margin-top: 22px; text-align: center;
+    opacity: 0; transform: translateY(14px);
+  }
+  #luna-activation.active .luna-text-block { animation: lunaTextIn 0.85s var(--spring) 0.08s forwards; }
+  .luna-star-label {
+    font-size: 24px; font-weight: 800; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #e0f2fe 0%, #38bdf8 35%, #c084fc 70%, #f472b6 100%);
+    background-size: 220% auto;
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: lunaTextShimmer 1.4s linear infinite;
+  }
+  .luna-sub-label {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    color: rgba(226, 232, 240, 0.78); margin-top: 6px;
+  }
+  @keyframes lunaAuroraRise {
+    0% { opacity: 0; transform: translateY(60%) scale(0.8); }
+    45% { opacity: 1; transform: translateY(-6%) scale(1.08); }
+    100% { opacity: 0.2; transform: translateY(-22%) scale(1.22); }
+  }
+  @keyframes lunaWaveOut {
+    0% { opacity: 0; transform: scale(0.45); }
+    25% { opacity: 0.9; }
+    100% { opacity: 0; transform: scale(2.55); }
+  }
+  @keyframes lunaOrbitSpin {
+    0% { opacity: 0; transform: scale(0.45) rotate(-90deg); }
+    35% { opacity: 1; transform: scale(1.05) rotate(70deg); }
+    80% { opacity: 0.9; transform: scale(1) rotate(220deg); }
+    100% { opacity: 0; transform: scale(1.35) rotate(320deg); }
+  }
+  @keyframes lunaOrbitReverse {
+    0% { opacity: 0; transform: scale(0.4) rotate(120deg); }
+    40% { opacity: 0.85; transform: scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: scale(1.45) rotate(-140deg); }
+  }
+  @keyframes lunaStarSpin {
+    0% { transform: scale(0.4) rotate(-65deg); }
+    45% { transform: scale(1.12) rotate(12deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+  @keyframes lunaTextShimmer {
+    0% { background-position: 0% center; }
+    100% { background-position: 220% center; }
+  }
+  @keyframes sparkFly1 {
+    0% { opacity: 0; transform: translate(0,0) scale(0.4); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-72px, -68px) scale(1.3); }
+  }
+  @keyframes sparkFly2 {
+    0% { opacity: 0; transform: translate(0,0) scale(0.4); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translate(78px, -54px) scale(1.1); }
+  }
+  @keyframes sparkFly3 {
+    0% { opacity: 0; transform: translate(0,0) scale(0.4); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-64px, 70px) scale(1.2); }
+  }
+  @keyframes sparkFly4 {
+    0% { opacity: 0; transform: translate(0,0) scale(0.4); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translate(68px, 66px) scale(1); }
+  }
+  @keyframes lunaOrbPop {
+    0% { opacity: 0; transform: scale(0.3) rotate(-25deg); }
+    38% { opacity: 1; transform: scale(1.1) rotate(0deg); }
+    78% { opacity: 1; transform: scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: scale(1.25) rotate(12deg); }
+  }
+  @keyframes lunaTextIn {
+    0% { opacity: 0; transform: translateY(16px); }
+    38% { opacity: 1; transform: translateY(0); }
+    78% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-10px); }
+  }
+
+  /* App Switcher / Recent Tabs Overlay */
+  #recents-overlay {
+    position: fixed; inset: 0; z-index: 800;
+    background: rgba(2, 6, 23, 0.82); backdrop-filter: blur(22px);
+    display: flex; flex-direction: column; padding: 48px 18px 82px; gap: 14px;
+    opacity: 0; pointer-events: none; transform: scale(1.04);
+    transition: opacity 0.28s ease, transform 0.36s var(--spring);
+    color: #f8fafc;
+  }
+  #recents-overlay.open { opacity: 1; pointer-events: auto; transform: scale(1); }
+  .recents-head { display: flex; justify-content: space-between; align-items: center; }
+  .recents-grid {
+    flex: 1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+    overflow-y: auto; align-content: start;
+  }
+  .recent-card {
+    background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 22px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    cursor: pointer; transition: transform 0.22s var(--bounce);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
+    animation: cardFadeUp 0.32s var(--spring) backwards;
+  }
+  .recent-card:active { transform: scale(0.94); }
+  .recent-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .recent-close {
+    width: 26px; height: 26px; border-radius: 50%; border: none;
+    background: rgba(255,255,255,0.14); color: #fff; font-size: 14px; cursor: pointer;
+    transition: transform 0.2s var(--bounce);
+  }
+  .recent-close:active { transform: scale(0.84); }
+  .recent-preview {
+    font-size: 11px; color: #94a3b8; background: rgba(2, 6, 23, 0.65);
+    border-radius: 12px; padding: 10px; min-height: 54px; overflow: hidden;
+  }
+
+  /* Chat / Messenger Styles with message entrance */
+  .badge-mode {
+    display: inline-block; margin-top: 3px; font-size: 11px; padding: 2px 9px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 700;
+  }
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .msg {
+    max-width: 85%; padding: 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.45;
+    white-space: pre-wrap; animation: msgIn 0.32s var(--spring) backwards;
+  }
+  .msg.bot { align-self: flex-start; background: var(--msg-bot-bg); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 6px; }
+  .msg.user { align-self: flex-end; background: var(--msg-user-bg); color: #fff; border-bottom-right-radius: 6px; box-shadow: 0 4px 14px rgba(37,99,235,0.3); }
+  .msg.note { align-self: center; font-size: 11px; padding: 4px 12px; border-radius: 999px; background: var(--chip-bg); border: 1px solid var(--border); color: var(--muted); }
+  .msg-time { display: block; font-size: 10px; opacity: 0.72; margin-top: 4px; text-align: right; }
+
+  /* Luna AI Thinking / Analyzing Indicator (Gemini-style!) */
+  .msg.thinking {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 10px 16px;
+    background: linear-gradient(135deg, rgba(30,41,59,0.92), rgba(49,46,129,0.45));
+    border: 1px solid rgba(56,189,248,0.35);
+    box-shadow: 0 6px 20px rgba(56,189,248,0.16);
+  }
+  body.light-theme .msg.thinking {
+    background: linear-gradient(135deg, rgba(255,255,255,0.96), rgba(224,242,254,0.88));
+    border-color: rgba(56,189,248,0.45);
+  }
+  .think-star {
+    width: 18px; height: 18px; flex: 0 0 auto; color: var(--accent);
+    animation: thinkSpin 2.2s linear infinite;
+    filter: drop-shadow(0 0 8px rgba(56,189,248,0.75));
+  }
+  .think-text {
+    font-size: 13px; font-weight: 700;
+    background: linear-gradient(90deg, var(--text) 0%, #38bdf8 38%, #c084fc 68%, var(--text) 100%);
+    background-size: 220% auto;
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: lunaTextShimmer 1.6s linear infinite;
+    transition: opacity 0.22s ease;
+  }
+  .think-dots { display: inline-flex; gap: 3px; align-items: center; margin-left: 2px; }
+  .think-dots span {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+    animation: thinkBounce 1.2s ease-in-out infinite;
+  }
+  .think-dots span:nth-child(2) { animation-delay: 0.16s; background: #a855f7; }
+  .think-dots span:nth-child(3) { animation-delay: 0.32s; background: #ec4899; }
+  @keyframes thinkSpin {
+    0% { transform: rotate(0deg) scale(1); }
+    50% { transform: rotate(180deg) scale(1.16); }
+    100% { transform: rotate(360deg) scale(1); }
+  }
+  @keyframes thinkBounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+    40% { transform: translateY(-4px); opacity: 1; }
+  }
+
+  .ai-quick { display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px 0; scrollbar-width: none; }
+  .ai-quick::-webkit-scrollbar { display: none; }
+  .ai-form { padding: 10px 14px 12px; display: flex; gap: 8px; border-top: 1px solid var(--border); background: var(--bg-card); }
+  .ai-form input {
+    flex: 1; padding: 11px 14px; border-radius: 99px; border: 1px solid var(--border);
+    background: var(--bg-input); color: var(--text); font-size: 14px; outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .ai-form input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .ai-form button {
+    width: 42px; height: 42px; border-radius: 50%; border: none;
+    background: var(--accent); color: #020617; font-size: 17px; font-weight: 700; cursor: pointer; flex: 0 0 auto;
+    transition: transform 0.2s var(--bounce);
+  }
+  .ai-form button:active { transform: scale(0.88); }
+
+  /* LinuChat Built-in Messenger */
+  .lc-chat-row {
+    display: flex; align-items: center; gap: 12px; padding: 11px 12px;
+    border-radius: 18px; background: var(--bg-card); border: 1px solid var(--border);
+    cursor: pointer; transition: transform 0.22s var(--bounce);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+  }
+  .lc-chat-row:active { transform: scale(0.96); }
+  .lc-avatar {
+    width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 18px; font-weight: 800; color: #fff; flex: 0 0 auto;
+  }
+  .lc-meta { flex: 1; min-width: 0; }
+  .lc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .lc-name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lc-time { font-size: 11px; color: var(--muted); flex: 0 0 auto; }
+  .lc-last { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+  .lc-unread {
+    min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+    background: #0ea5e9; color: #fff; font-size: 11px; font-weight: 800;
+    display: inline-grid; place-items: center; flex: 0 0 auto;
+  }
+  .lc-emoji-bar { display: flex; gap: 6px; overflow-x: auto; padding: 6px 14px 0; scrollbar-width: none; }
+  .lc-emoji-bar::-webkit-scrollbar { display: none; }
+
+  /* Settings, Calc, Terminal, Notes */
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .switch {
+    flex: 0 0 auto; position: relative; width: 46px; height: 26px; background: #64748b;
+    border-radius: 99px; cursor: pointer; transition: background 0.25s ease;
+  }
+  .switch.on { background: var(--accent); }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+    border-radius: 50%; background: #fff; transition: transform 0.28s var(--bounce);
+  }
+  .switch.on::after { transform: translateX(20px); }
+  .specs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .spec-box { background: var(--chip-bg); border: 1px solid var(--border); border-radius: 14px; padding: 10px; font-size: 12px; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-primary, .btn-secondary, .btn-danger {
+    transition: transform 0.2s var(--bounce), filter 0.2s ease;
+  }
+  .btn-primary:active, .btn-secondary:active, .btn-danger:active { transform: scale(0.95); }
+  .btn-primary {
+    flex: 1; width: 100%; padding: 12px; border-radius: 14px; border: none;
+    background: var(--accent); color: #020617; font-weight: 700; cursor: pointer;
+  }
+  .btn-secondary {
+    flex: 1; padding: 12px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--chip-bg); color: var(--text); font-weight: 700; cursor: pointer;
+  }
+  .btn-danger {
+    width: 100%; padding: 12px; border-radius: 14px; border: none;
+    background: #ef4444; color: #fff; font-weight: 700; cursor: pointer;
+  }
+  .diag-box {
+    font-family: ui-monospace, monospace; font-size: 12px; padding: 10px 12px;
+    border-radius: 12px; background: var(--diag-bg); border: 1px solid var(--border);
+    color: var(--diag-text); white-space: pre-wrap; word-break: break-word;
+  }
+  .wp-preview-thumb {
+    width: 100%; height: 92px; border-radius: 16px; border: 1px solid var(--border);
+    background-size: cover; background-position: center;
+    display: flex; align-items: flex-end; justify-content: space-between; padding: 8px 10px;
+    color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,0.7); font-size: 11px; font-weight: 700;
+  }
+  .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .calc-btn {
+    padding: 16px; border-radius: 18px; border: 1px solid var(--border);
+    background: var(--bg-card); color: var(--text); font-size: 18px; font-weight: 700; cursor: pointer;
+    transition: transform 0.18s var(--bounce), background 0.18s ease;
+  }
+  .calc-btn:active { transform: scale(0.9); }
+  .calc-btn.op { background: var(--accent-soft); color: var(--accent); }
+  .term-out {
+    flex: 1; font-family: ui-monospace, monospace; font-size: 13px; background: #020617;
+    border: 1px solid var(--border); border-radius: 16px; padding: 12px; overflow-y: auto;
+    white-space: pre-wrap; color: #38bdf8;
+  }
+  .notes-area {
+    flex: 1; width: 100%; border-radius: 16px; border: 1px solid var(--border);
+    background: var(--bg-input); color: var(--text); padding: 14px; font-size: 14px; outline: none;
+    resize: none; line-height: 1.5;
+  }
+</style>
+</head>
+<body class="icon-mode-colorful">
+
+<div id="os-bg" class="wp-abstract"></div>
+<div id="brightness-overlay"></div>
+<div id="torch-banner" class="torch-on-banner"></div>
+<div id="shade-backdrop" onclick="toggleControlCenter(false)"></div>
+
+<!-- Hidden File Input for Custom Wallpaper Upload -->
+<input type="file" id="custom-wp-input" accept="image/*" style="display:none;" onchange="handleCustomWallpaperUpload(event)">
+
+<!-- 4-phase Boot Screen -->
+<div id="boot-screen">
+  <div class="boot-stage">
+    <div id="boot-oval" class="boot-oval"></div>
+    <div id="boot-wordmark" class="boot-wordmark">
+      Linux Mobile <span class="boot-o">O</span>S
+      <div id="boot-underline" class="boot-underline"></div>
+    </div>
+  </div>
+  <div id="boot-tux" class="boot-tux">
+    <svg width="54" height="62" viewBox="0 0 120 140" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="60" cy="78" rx="38" ry="48" fill="#111827"/>
+      <ellipse cx="60" cy="40" rx="26" ry="28" fill="#111827"/>
+      <ellipse cx="60" cy="84" rx="25" ry="34" fill="#f8fafc"/>
+      <ellipse cx="50" cy="36" rx="7" ry="10" fill="#f8fafc"/>
+      <ellipse cx="70" cy="36" rx="7" ry="10" fill="#f8fafc"/>
+      <circle cx="52" cy="37" r="3.5" fill="#000"/>
+      <circle cx="68" cy="37" r="3.5" fill="#000"/>
+      <path d="M46 46 Q60 39 74 46 Q60 59 46 46 Z" fill="#f59e0b"/>
+      <ellipse cx="38" cy="124" rx="18" ry="9" fill="#f59e0b"/>
+      <ellipse cx="82" cy="124" rx="18" ry="9" fill="#f59e0b"/>
+    </svg>
+  </div>
+</div>
+
+<!-- Status Bar -->
+<div id="status-bar" onclick="toggleControlCenter(true)">
+  <span id="sb-time">12:00</span>
+  <span>Linux Mobile 3.5 &nbsp; <span id="sb-bat">86%</span></span>
+</div>
+
+<!-- Pull-Down Control Center -->
+<div id="control-center">
+  <div class="shade-top-pills">
+    <div><strong id="shade-clock">12:00</strong> · <span id="shade-date">Пн, 21 дек</span></div>
+    <div style="display:flex;gap:6px;">
+      <button class="shade-pill" onclick="toggleControlCenter(false);openAppTab('settings')">⚙️</button>
+      <button class="shade-pill" onclick="toggleControlCenter(false);lockPhone()">🔒</button>
+      <button class="shade-pill" onclick="toggleControlCenter(false)">✕</button>
+    </div>
+  </div>
+  <div class="cc-grid">
+    <div id="tog-wifi" class="cc-btn on" onclick="toggleShadeTile('wifi')"><span class="cc-ico">📶</span>Wi-Fi</div>
+    <div id="tog-bt" class="cc-btn on" onclick="toggleShadeTile('bt')"><span class="cc-ico">🔵</span>Bluetooth</div>
+    <div id="tog-sound" class="cc-btn on" onclick="toggleShadeTile('sound')"><span class="cc-ico">🔊</span>Звук</div>
+    <div id="tog-torch" class="cc-btn" onclick="toggleShadeTile('torch')"><span class="cc-ico">🔦</span>Фонарик</div>
+    <div id="tog-aero" class="cc-btn" onclick="toggleShadeTile('aero')"><span class="cc-ico">✈️</span>Полёт</div>
+    <div id="tog-dnd" class="cc-btn" onclick="toggleShadeTile('dnd')"><span class="cc-ico">🔕</span>Не беспок.</div>
+    <div id="tog-theme" class="cc-btn" onclick="toggleQuickTheme()"><span class="cc-ico">🌓</span>Тема</div>
+    <div id="tog-ai" class="cc-btn" onclick="toggleControlCenter(false);launchLunaAI()"><span class="cc-ico">✨</span>Luna AI</div>
+  </div>
+  <div class="cc-card">
+    <div style="display:flex;justify-content:space-between;font-size:13px;">
+      <span>☀️ Яркость экрана</span><span id="bright-val">100%</span>
+    </div>
+    <input id="shade-bright" type="range" min="25" max="100" value="100" oninput="setBrightness(this.value)">
+  </div>
+  <div class="shade-notif">
+    <div>
+      <div style="font-size:13px;font-weight:700;">Linux Mobile 3.5</div>
+      <div id="shade-diag-mini" style="font-size:11px;color:var(--muted);">Шторка готова · свайп вверх закроет</div>
+    </div>
+    <button class="chip" onclick="toggleControlCenter(false);openAppTab('settings')">API</button>
+  </div>
+  <div class="shade-handle" onclick="toggleControlCenter(false)"></div>
+</div>
+
+<!-- Lock Screen -->
+<div id="lock-screen" class="wp-abstract">
+  <div class="lock-top">
+    <button class="lock-pill-btn" onclick="toggleControlCenter(true)">⬇️ Шторка</button>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span class="lock-pill-btn" style="cursor:default;">🔋 <span id="lock-bat-val">86%</span></span>
+      <button class="gear-btn" onclick="toggleLockPanel()" title="Настроить экран">🎨</button>
+    </div>
+  </div>
+  <div id="lock-clock-wrap" class="lock-clock-wrap size-tall style-classic font-sans">
+    <div id="lock-time"><span class="lock-hh">12</span><span class="lock-mm">00</span></div>
+    <div id="lock-sec" class="lock-sec" style="display:none;">:00</div>
+    <div id="lock-date">Понедельник, 21 дек</div>
+  </div>
+  <div class="lock-bottom-stack">
+    <div id="lock-panel" class="lock-panel">
+      <div class="lock-handle"></div>
+      <div class="lock-panel-head">
+        <strong style="font-size:13px;">Настройка экрана</strong>
+        <button class="chip" onclick="toggleLockPanel()">Готово</button>
+      </div>
+      <div class="lock-panel-grid">
+        <div>
+          <div class="lock-sec-title">Размер часов</div>
+          <div class="lock-row">
+            <div class="chip" data-size="standard" onclick="setClockSize('standard', this)">Средний</div>
+            <div class="chip active" data-size="tall" onclick="setClockSize('tall', this)">Высокий</div>
+            <div class="chip" data-size="wide" onclick="setClockSize('wide', this)">В строку</div>
+          </div>
+        </div>
+        <div>
+          <div class="lock-sec-title">Стиль часов</div>
+          <div class="lock-row">
+            <div class="chip active" data-style="classic" onclick="setClockStyle('classic', this)">Классика</div>
+            <div class="chip" data-style="neon" onclick="setClockStyle('neon', this)">Неон</div>
+            <div class="chip" data-style="gradient" onclick="setClockStyle('gradient', this)">Градиент</div>
+            <div class="chip" data-style="outline" onclick="setClockStyle('outline', this)">Контур</div>
+            <div class="chip" data-style="minimal" onclick="setClockStyle('minimal', this)">Минимал</div>
+            <div class="chip" data-style="terminal" onclick="setClockStyle('terminal', this)">Терминал</div>
+          </div>
+        </div>
+        <div>
+          <div class="lock-sec-title">Шрифт и секунды</div>
+          <div class="lock-row">
+            <div class="chip active" data-font="sans" onclick="setClockFont('sans', this)">Sans</div>
+            <div class="chip" data-font="serif" onclick="setClockFont('serif', this)">Serif</div>
+            <div class="chip" data-font="mono" onclick="setClockFont('mono', this)">Mono</div>
+            <div class="chip" data-font="display" onclick="setClockFont('display', this)">Display</div>
+            <div id="sec-chip" class="chip" onclick="toggleClockSeconds()">:SS выкл</div>
+            <div id="colon-chip" class="chip" onclick="toggleClockColon()">: выкл</div>
+          </div>
+        </div>
+        <div>
+          <div class="lock-sec-title">Акцент</div>
+          <div class="lock-row">
+            <div class="color-dot" data-accent="#38bdf8" style="background:#38bdf8" onclick="setAccent('#38bdf8')"></div>
+            <div class="color-dot" data-accent="#a855f7" style="background:#a855f7" onclick="setAccent('#a855f7')"></div>
+            <div class="color-dot" data-accent="#22c55e" style="background:#22c55e" onclick="setAccent('#22c55e')"></div>
+            <div class="color-dot" data-accent="#f97316" style="background:#f97316" onclick="setAccent('#f97316')"></div>
+            <div class="color-dot" data-accent="#f43f5e" style="background:#f43f5e" onclick="setAccent('#f43f5e')"></div>
+            <div class="color-dot" data-accent="#eab308" style="background:#eab308" onclick="setAccent('#eab308')"></div>
+          </div>
+        </div>
+        <div>
+          <div class="lock-sec-title">Обои</div>
+          <div class="lock-row">
+            <div class="chip" onclick="triggerCustomWallpaper()">🖼️ Загрузить фото</div>
+            <div id="custom-wp-chip" class="chip" data-wp="custom" style="display:none;" onclick="setWallpaper('custom', this)">Моё фото</div>
+            <div class="chip active" data-wp="abstract" onclick="setWallpaper('abstract', this)">Абстракция</div>
+            <div class="chip" data-wp="waves" onclick="setWallpaper('waves', this)">Волны</div>
+            <div class="chip" data-wp="crystal" onclick="setWallpaper('crystal', this)">Кристалл</div>
+            <div class="chip" data-wp="midnight" onclick="setWallpaper('midnight', this)">Ночь</div>
+            <div class="chip" data-wp="aurora" onclick="setWallpaper('aurora', this)">Аврора</div>
+            <div class="chip" data-wp="sunset" onclick="setWallpaper('sunset', this)">Закат</div>
+            <div class="chip" data-wp="cyber" onclick="setWallpaper('cyber', this)">Кибер</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button id="unlock-btn" onclick="unlockPhone()">Разблокировать</button>
+  </div>
+</div>
+
+<!-- 3-Screen Pager -->
+<div id="pager">
+  <!-- Page 0: Новости -->
+  <section class="page" id="page-news">
+    <div class="page-header-bar">
+      <h2 id="lbl-news" class="page-title-pill">Новости</h2>
+      <button class="chip" onclick="loadNews()">↻ Обновить</button>
+    </div>
+    <div class="lock-row">
+      <div class="chip active" onclick="setNewsCat('main', this)">Главные</div>
+      <div class="chip" onclick="setNewsCat('tech', this)">Технологии</div>
+      <div class="chip" onclick="setNewsCat('world', this)">В мире</div>
+    </div>
+    <div id="news-status" class="status-pill">Загрузка...</div>
+    <div id="news-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </section>
+
+  <!-- Page 1: Home -->
+  <section class="page" id="page-home">
+    <div class="card home-hero">
+      <div>
+        <div id="home-time" class="home-time">12:00</div>
+        <div id="home-date" class="home-date">Понедельник, 21 дек</div>
+      </div>
+      <div onclick="launchLunaAI(() => sendQuick('погода ' + (localStorage.getItem('lm35_city') || 'Ростов-на-Дону')))" style="cursor:pointer;">
+        <div id="home-temp" class="weather-temp">-2°</div>
+        <div id="home-city" class="weather-city">Ростов-на-Дону</div>
+      </div>
+    </div>
+    <div class="tile-grid">
+      <div class="tile" onclick="launchLunaAI()"><div class="os-icon" data-app="luna"></div><span>Luna AI 2.0</span></div>
+      <div class="tile" onclick="openAppTab('messenger')"><div class="os-icon" data-app="messenger"></div><span>LinuChat</span></div>
+      <div class="tile" onclick="openAppTab('settings')"><div class="os-icon" data-app="settings"></div><span id="lbl-settings">Настройки</span></div>
+      <div class="tile" onclick="openAppTab('store')"><div class="os-icon" data-app="store"></div><span>LinuStore</span></div>
+    </div>
+  </section>
+
+  <!-- Page 2: Приложения -->
+  <section class="page" id="page-apps">
+    <div class="page-header-bar">
+      <h2 id="lbl-apps" class="page-title-pill">Приложения</h2>
+      <button class="chip" onclick="openAppTab('settings');setTimeout(()=>{const el=document.getElementById('icon-custom-card');if(el)el.scrollIntoView({behavior:'smooth'});},120)">🎨 Иконки</button>
+    </div>
+    <input id="app-search" class="search-input" placeholder="Поиск приложений..." oninput="filterApps(this.value)">
+    <div class="app-grid" id="app-grid">
+      <div class="app-item" data-name="luna ai 2.0 гибрид ии lumen" onclick="launchLunaAI()"><div class="os-icon lg" data-app="luna"></div>Luna AI 2.0</div>
+      <div class="app-item" data-name="linuchat чат мессенджер сообщения" onclick="openAppTab('messenger')"><div class="os-icon lg" data-app="messenger"></div>LinuChat</div>
+      <div class="app-item" data-name="настройки система иконки обои" onclick="openAppTab('settings')"><div class="os-icon lg" data-app="settings"></div>Настройки</div>
+      <div class="app-item" data-name="linustore магазин" onclick="openAppTab('store')"><div class="os-icon lg" data-app="store"></div>LinuStore</div>
+      <div class="app-item" data-name="терминал консоль" onclick="openAppTab('terminal')"><div class="os-icon lg" data-app="terminal"></div>Терминал</div>
+      <div class="app-item" data-name="калькулятор счет" onclick="openAppTab('calc')"><div class="os-icon lg" data-app="calc"></div>Калькулятор</div>
+      <div class="app-item" data-name="заметки текст" onclick="openAppTab('notes')"><div class="os-icon lg" data-app="notes"></div>Заметки</div>
+    </div>
+  </section>
+</div>
+
+<div id="page-dots">
+  <div class="dot"></div>
+  <div class="dot active"></div>
+  <div class="dot"></div>
+</div>
+
+<!-- Floating Luna AI Button -->
+<button id="ai-fab" onclick="launchLunaAI()" title="Luna AI 2.0">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg>
+</button>
+
+<!-- Bottom Navigation Bar with Multi-Tab Switcher -->
+<nav id="bottom-nav">
+  <button class="nav-btn" onclick="goBackNav()" title="Назад">◀</button>
+  <button class="nav-btn" onclick="goHomeNav()" title="Домой">●</button>
+  <button class="nav-btn" onclick="toggleRecents()" title="Открытые вкладки">
+    ▢ <span id="open-tabs-badge" class="nav-badge">0</span>
+  </button>
+</nav>
+
+<!-- Luna AI 2.0 Flagship Activation Animation -->
+<div id="luna-activation">
+  <div class="luna-edge-glow"></div>
+  <div class="luna-aurora"></div>
+  <div class="luna-core">
+    <div class="luna-pulse-wave w1"></div>
+    <div class="luna-pulse-wave w2"></div>
+    <div class="luna-orbit"></div>
+    <div class="luna-orbit-inner"></div>
+    <div class="luna-spark s1"></div>
+    <div class="luna-spark s2"></div>
+    <div class="luna-spark s3"></div>
+    <div class="luna-spark s4"></div>
+    <div class="luna-orb">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="lunaStarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#e0f2fe"/>
+            <stop offset="45%" stop-color="#38bdf8"/>
+            <stop offset="80%" stop-color="#a855f7"/>
+            <stop offset="100%" stop-color="#ec4899"/>
+          </linearGradient>
+        </defs>
+        <path d="M12 1.8L14.7 9.3L22.2 12L14.7 14.7L12 22.2L9.3 14.7L1.8 12L9.3 9.3L12 1.8Z" fill="url(#lunaStarGrad)"/>
+      </svg>
+    </div>
+  </div>
+  <div class="luna-text-block">
+    <div class="luna-star-label">Luna AI 2.0</div>
+    <div class="luna-sub-label">Активация ядра…</div>
+  </div>
+</div>
+
+<!-- App Switcher / Recent Tabs Overlay -->
+<div id="recents-overlay">
+  <div class="recents-head">
+    <div style="font-size:20px;font-weight:800;">Открытые вкладки</div>
+    <div style="display:flex;gap:8px;">
+      <button class="chip" onclick="closeAllTabs()">Закрыть все</button>
+      <button class="close-btn" onclick="toggleRecents(false)">✕</button>
+    </div>
+  </div>
+  <div id="recents-grid" class="recents-grid"></div>
+</div>
+
+<!-- Dedicated Multi-Tab App Windows -->
+<div id="app-layer">
+  <!-- Luna AI 2.0 Window -->
+  <div id="win-luna" class="app-window">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <div class="os-icon sm" data-app="luna"></div>
+        <div>
+          <div style="font-size:17px;font-weight:800;">Luna AI 2.0</div>
+          <div id="ai-mode-badge" class="badge-mode">Гибрид • Офлайн Lumen</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="close-btn" onclick="clearLunaChat()" title="Очистить чат">🗑️</button>
+        <button class="close-btn" onclick="minimizeApp('luna')" title="Свернуть">−</button>
+      </div>
+    </div>
+    <div class="ai-quick">
+      <button class="chip" onclick="sendQuick('погода в Ростове')">Погода</button>
+      <button class="chip" onclick="sendQuick('(12 + 8) * 3')">Пример</button>
+      <button class="chip" onclick="sendQuick('смени обои на аврору')">Обои</button>
+      <button class="chip" onclick="sendQuick('анекдот')">Анекдот</button>
+      <button class="chip" onclick="sendQuick('открой linuchat')">LinuChat</button>
+    </div>
+    <div id="ai-messages" class="sheet-body"></div>
+    <form class="ai-form" onsubmit="handleAiSubmit(event)">
+      <input id="ai-input" placeholder="Спроси Luna AI 2.0..." autocomplete="off">
+      <button type="submit">➤</button>
+    </form>
+  </div>
+
+  <!-- LinuChat Built-in Messenger Window -->
+  <div id="win-messenger" class="app-window">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <button id="lc-back-btn" class="close-btn" style="display:none;" onclick="closeLcChat()">←</button>
+        <div id="lc-head-icon" class="os-icon sm" data-app="messenger"></div>
+        <div>
+          <div id="lc-head-title" style="font-size:17px;font-weight:800;">LinuChat</div>
+          <div id="lc-head-sub" style="font-size:11px;color:var(--muted);">В сети • Встроенный чат</div>
+        </div>
+      </div>
+      <button class="close-btn" onclick="minimizeApp('messenger')" title="Свернуть">−</button>
+    </div>
+    <div id="lc-list-view" class="sheet-body">
+      <input id="lc-search" class="search-input" placeholder="Поиск чатов..." oninput="renderLcChats(this.value)">
+      <div id="lc-chats-container" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+    <div id="lc-chat-view" style="display:none;flex:1;flex-direction:column;overflow:hidden;">
+      <div id="lc-messages" class="sheet-body"></div>
+      <div class="lc-emoji-bar">
+        <button class="chip" onclick="appendLcEmoji('👍')">👍</button>
+        <button class="chip" onclick="appendLcEmoji('🔥')">🔥</button>
+        <button class="chip" onclick="appendLcEmoji('😂')">😂</button>
+        <button class="chip" onclick="appendLcEmoji('🐧')">🐧</button>
+        <button class="chip" onclick="appendLcEmoji('❤️')">❤️</button>
+        <button class="chip" onclick="appendLcEmoji('✨')">✨</button>
+      </div>
+      <form class="ai-form" onsubmit="sendLcMessage(event)">
+        <input id="lc-input" placeholder="Сообщение..." autocomplete="off">
+        <button type="submit">➤</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Настройки Window -->
+  <div id="win-settings" class="app-window">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <div class="os-icon sm" data-app="settings"></div>
+        <div id="title-settings" style="font-size:17px;font-weight:800;">Настройки</div>
+      </div>
+      <button class="close-btn" onclick="minimizeApp('settings')">−</button>
+    </div>
+    <div id="body-settings" class="sheet-body"></div>
+  </div>
+
+  <!-- LinuStore Window -->
+  <div id="win-store" class="app-window">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <div class="os-icon sm" data-app="store"></div>
+        <div style="font-size:17px;font-weight:800;">LinuStore</div>
+      </div>
+      <button class="close-btn" onclick="minimizeApp('store')">−</button>
+    </div>
+    <div id="body-store" class="sheet-body"></div>
+  </div>
+
+  <!-- Терминал Window -->
+  <div id="win-terminal" class="app-window">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <div class="os-icon sm" data-app="terminal"></div>
+        <div id="title-terminal" style="font-size:17px;font-weight:800;">Терминал</div>
+      </div>
+      <button class="close-btn" onclick="minimizeApp('terminal')">−</button>
+    </div>
+    <div class="sheet-body">
+      <div id="term-out" class="term-out">Linux Mobile 3.5 LTS
+Команды: help, uname, neofetch, diag, apps, clear
+</div>
+      <form class="ai-form" style="padding:0;border:none;background:transparent;" onsubmit="runTerm(event)">
+        <input id="term-in" placeholder="команда..." autocomplete="off">
+        <button type="submit">↵</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Калькулятор Window -->
+  <div id="win-calc" class="app-window">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <div class="os-icon sm" data-app="calc"></div>
+        <div style="font-size:17px;font-weight:800;">Калькулятор</div>
+      </div>
+      <button class="close-btn" onclick="minimizeApp('calc')">−</button>
+    </div>
+    <div class="sheet-body">
+      <div class="card" style="text-align:right;font-size:36px;font-weight:800;overflow-x:auto;" id="calc-disp">0</div>
+      <div class="calc-grid" id="calc-grid"></div>
+    </div>
+  </div>
+
+  <!-- Заметки Window -->
+  <div id="win-notes" class="app-window">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <div class="os-icon sm" data-app="notes"></div>
+        <div style="font-size:17px;font-weight:800;">Заметки</div>
+      </div>
+      <button class="close-btn" onclick="minimizeApp('notes')">−</button>
+    </div>
+    <div class="sheet-body">
+      <textarea id="notes-area" class="notes-area" placeholder="Записывай идеи — всё сохраняется автоматически..." oninput="saveNotes(this.value)"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const $ = id => document.getElementById(id);
+  const safeGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+  const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const safeDel = k => { try { localStorage.removeItem(k); } catch {} };
+  const escHtml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const ICON_SVGS = {
+    luna: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg>`,
+    messenger: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+    settings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    store: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`,
+    terminal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`,
+    calc: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/></svg>`,
+    notes: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`
+  };
+
+  function hydrateIcons() {
+    document.querySelectorAll('.os-icon[data-app]').forEach(el => {
+      const app = el.dataset.app;
+      if (ICON_SVGS[app]) el.innerHTML = ICON_SVGS[app];
+    });
+  }
+  hydrateIcons();
+
+  // Icon Customization
+  const SHAPE_MAP = { squircle: '28%', circle: '50%', rounded: '18%', leaf: '50% 18% 50% 18%' };
+  window.setIconMode = mode => {
+    document.body.classList.remove('icon-mode-colorful', 'icon-mode-themed', 'icon-mode-dark', 'icon-mode-light');
+    document.body.classList.add('icon-mode-' + mode);
+    safeSet('lm35_icon_mode', mode);
+    if ($('win-settings').classList.contains('open')) renderSettings();
+  };
+  window.setIconShape = shape => {
+    const r = SHAPE_MAP[shape] || '28%';
+    document.documentElement.style.setProperty('--icon-radius', r);
+    safeSet('lm35_icon_shape', shape);
+    if ($('win-settings').classList.contains('open')) renderSettings();
+  };
+  document.body.classList.remove('icon-mode-colorful', 'icon-mode-themed', 'icon-mode-dark', 'icon-mode-light');
+  document.body.classList.add('icon-mode-' + safeGet('lm35_icon_mode', 'colorful'));
+  document.documentElement.style.setProperty('--icon-radius', SHAPE_MAP[safeGet('lm35_icon_shape', 'squircle')] || '28%');
+
+  const APP_META = {
+    luna: { title: 'Luna AI 2.0' },
+    messenger: { title: 'LinuChat' },
+    settings: { title: 'Настройки' },
+    store: { title: 'LinuStore' },
+    terminal: { title: 'Терминал' },
+    calc: { title: 'Калькулятор' },
+    notes: { title: 'Заметки' }
+  };
+
+  let lang = safeGet('lm35_lang', 'ru');
+  let newsCat = 'main';
+  let calcExpr = safeGet('lm35_calc', '0');
+  let waitingCity = false;
+  let userName = safeGet('lm35_name', '');
+  let lastApiDiag = safeGet('lm35_last_diag', 'Ещё не запускался');
+  let openTabs = [];
+  let activeApp = null;
+  let lunaHistory = [];
+  try { lunaHistory = JSON.parse(safeGet('lm35_luna_hist', '[]')) || []; } catch { lunaHistory = []; }
+
+  const localWeather = {
+    'ростов-на-дону': -2, 'москва': -4, 'санкт-петербург': -3,
+    'казань': -6, 'сочи': 9, 'новосибирск': -12, 'екатеринбург': -8
+  };
+  const cityAlias = {
+    'ростов': 'ростов-на-дону', 'ростове': 'ростов-на-дону', 'ростова': 'ростов-на-дону',
+    'москве': 'москва', 'москву': 'москва', 'москвы': 'москва',
+    'питер': 'санкт-петербург', 'питере': 'санкт-петербург', 'спб': 'санкт-петербург',
+    'казани': 'казань', 'сочи': 'сочи'
+  };
+
+  // Boot Screen
+  function finishBootNow() { const b = $('boot-screen'); if (b) b.classList.add('hidden'); }
+  window.runBoot = function() {
+    const boot = $('boot-screen'), oval = $('boot-oval'), word = $('boot-wordmark'), line = $('boot-underline'), tux = $('boot-tux');
+    if (!boot) return;
+    boot.classList.remove('hidden');
+    oval.className = 'boot-oval'; word.className = 'boot-wordmark'; line.className = 'boot-underline'; tux.className = 'boot-tux';
+    setTimeout(() => oval.classList.add('phase-1'), 150);
+    setTimeout(() => oval.classList.add('phase-2'), 950);
+    setTimeout(() => { oval.classList.add('phase-3'); word.classList.add('show'); }, 1850);
+    setTimeout(() => { line.classList.add('show'); tux.classList.add('show'); }, 2400);
+    setTimeout(finishBootNow, 3800);
+  };
+  runBoot();
+  setTimeout(finishBootNow, 4600);
+
+  // Clock & Battery
+  let showSeconds = safeGet('lm35_clock_sec', '0') === '1';
+  let showColon = safeGet('lm35_clock_colon', '1') === '1';
+  window.toggleClockColon = () => { showColon = !showColon; safeSet('lm35_clock_colon', showColon ? '1' : '0'); updateClock(); };
+  function updateClock() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2,'0');
+    const mm = String(now.getMinutes()).padStart(2,'0');
+    const ss = String(now.getSeconds()).padStart(2,'0');
+    const t = hh + ':' + mm;
+    const lockT = showSeconds ? (t + ':' + ss) : t;
+    const loc = lang === 'en' ? 'en-US' : 'ru-RU';
+    const d = now.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'short' });
+    const cap = d.charAt(0).toUpperCase() + d.slice(1);
+    $('sb-time').textContent = t;
+    $('shade-clock').textContent = lockT;
+    $('shade-date').textContent = cap;
+    const sep = showColon ? '<span class="lock-colon" style="opacity:.65;">:</span>' : '';
+    $('lock-time').innerHTML = `<span class="lock-hh">${hh}</span>${sep}<span class="lock-mm">${mm}</span>`;
+    const secEl = $('lock-sec');
+    if (secEl) { secEl.style.display = showSeconds ? 'inline-block' : 'none'; secEl.textContent = ':' + ss; }
+    $('home-time').textContent = t;
+    $('lock-date').textContent = cap;
+    $('home-date').textContent = cap;
+    const sc = $('sec-chip'); if (sc) { sc.textContent = showSeconds ? ':SS вкл' : ':SS выкл'; sc.classList.toggle('active', showSeconds); }
+    const cc = $('colon-chip'); if (cc) { cc.textContent = showColon ? ': вкл' : ': выкл'; cc.classList.toggle('active', showColon); }
+    if (navigator.getBattery) {
+      navigator.getBattery().then(b => {
+        const pct = Math.round(b.level * 100) + '%';
+        if ($('sb-bat')) $('sb-bat').textContent = pct;
+        if ($('lock-bat-val')) $('lock-bat-val').textContent = pct;
+      }).catch(() => {});
+    }
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  $('home-city').textContent = safeGet('lm35_city', 'Ростов-на-Дону');
+  $('home-temp').textContent = safeGet('lm35_temp', '-2°');
+  function applyFab() { $('ai-fab').classList.toggle('hidden', safeGet('lm35_fab', '1') !== '1'); }
+  applyFab();
+
+  window.applyLanguage = function() {
+    const en = lang === 'en';
+    $('lbl-news').textContent = en ? 'News' : 'Новости';
+    $('lbl-settings').textContent = en ? 'Settings' : 'Настройки';
+    $('title-settings').textContent = en ? 'Settings' : 'Настройки';
+    $('title-terminal').textContent = en ? 'Terminal' : 'Терминал';
+    $('lbl-apps').textContent = en ? 'Apps' : 'Приложения';
+    $('unlock-btn').textContent = en ? 'Unlock' : 'Разблокировать';
+    $('app-search').placeholder = en ? 'Search apps...' : 'Поиск приложений...';
+    updateClock();
+  };
+  applyLanguage();
+
+  window.applyTheme = function() {
+    const light = safeGet('lm35_theme', 'dark') === 'light';
+    document.body.classList.toggle('light-theme', light);
+    const togTheme = $('tog-theme'); if (togTheme) togTheme.classList.toggle('on', light);
+    document.documentElement.style.setProperty('--glass-blur', safeGet('lm35_blur', '20') + 'px');
+  };
+  applyTheme();
+
+  // Custom Wallpaper Upload & Storage
+  function updateCustomWpChip() {
+    const hasCustom = !!safeGet('lm35_custom_wp', '');
+    const chip = $('custom-wp-chip');
+    if (chip) chip.style.display = hasCustom ? '' : 'none';
+  }
+  window.triggerCustomWallpaper = function() {
+    const inp = $('custom-wp-input');
+    if (inp) { inp.value = ''; inp.click(); }
+  };
+  window.handleCustomWallpaperUpload = function(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1440;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+          else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+        safeSet('lm35_custom_wp', dataUrl);
+        updateCustomWpChip();
+        setWallpaper('custom', $('custom-wp-chip'));
+        if ($('win-settings').classList.contains('open')) renderSettings();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  window.removeCustomWallpaper = function() {
+    safeDel('lm35_custom_wp');
+    updateCustomWpChip();
+    setWallpaper('abstract', document.querySelector('.chip[data-wp="abstract"]'));
+    if ($('win-settings').classList.contains('open')) renderSettings();
+  };
+
+  // Lock Screen Controls
+  window.toggleLockPanel = () => $('lock-panel').classList.toggle('open');
+  $('lock-screen').addEventListener('click', e => {
+    const panel = $('lock-panel');
+    if (panel.classList.contains('open') && !panel.contains(e.target) && !e.target.closest('.gear-btn')) panel.classList.remove('open');
+  });
+  window.unlockPhone = () => $('lock-screen').classList.add('unlocked');
+  window.lockPhone = () => { $('lock-screen').classList.remove('unlocked'); toggleRecents(false); };
+  let touchY = 0;
+  $('lock-screen').addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+  $('lock-screen').addEventListener('touchend', e => {
+    if (!$('lock-panel').classList.contains('open') && touchY - e.changedTouches[0].clientY > 65) unlockPhone();
+  }, { passive: true });
+
+  window.setClockSize = (sz, el) => {
+    const box = $('lock-clock-wrap'); box.classList.remove('size-standard','size-tall','size-wide'); box.classList.add('size-' + sz);
+    safeSet('lm35_clock_size', sz);
+    if (el) { el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); el.classList.add('active'); }
+  };
+  window.setClockStyle = (st, el) => {
+    const box = $('lock-clock-wrap'); box.classList.remove('style-classic','style-neon','style-minimal','style-terminal','style-gradient','style-outline'); box.classList.add('style-' + st);
+    safeSet('lm35_clock_style', st);
+    if (el) { el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); el.classList.add('active'); }
+  };
+  window.setClockFont = (fn, el) => {
+    const box = $('lock-clock-wrap'); box.classList.remove('font-sans','font-serif','font-mono','font-display'); box.classList.add('font-' + fn);
+    safeSet('lm35_clock_font', fn);
+    if (el) { el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); el.classList.add('active'); }
+  };
+  window.toggleClockSeconds = () => { showSeconds = !showSeconds; safeSet('lm35_clock_sec', showSeconds ? '1' : '0'); updateClock(); };
+  window.setAccent = hex => {
+    document.documentElement.style.setProperty('--accent', hex);
+    document.documentElement.style.setProperty('--accent-soft', hex + '38');
+    safeSet('lm35_accent', hex);
+    document.querySelectorAll('.color-dot[data-accent]').forEach(d => {
+      d.classList.toggle('selected', d.dataset.accent.toLowerCase() === hex.toLowerCase());
+    });
+  };
+  window.setWallpaper = (wp, el) => {
+    const bg = $('os-bg'), ls = $('lock-screen');
+    const unlocked = ls.classList.contains('unlocked');
+    if (wp === 'custom') {
+      const customUrl = safeGet('lm35_custom_wp', '');
+      if (customUrl) {
+        bg.className = 'wp-custom';
+        ls.className = 'wp-custom' + (unlocked ? ' unlocked' : '');
+        bg.style.backgroundImage = `url("${customUrl}")`;
+        ls.style.backgroundImage = `url("${customUrl}")`;
+      } else {
+        wp = 'abstract';
+        bg.style.backgroundImage = '';
+        ls.style.backgroundImage = '';
+        bg.className = 'wp-abstract';
+        ls.className = 'wp-abstract' + (unlocked ? ' unlocked' : '');
+      }
+    } else {
+      bg.style.backgroundImage = '';
+      ls.style.backgroundImage = '';
+      bg.className = 'wp-' + wp;
+      ls.className = 'wp-' + wp + (unlocked ? ' unlocked' : '');
+    }
+    document.querySelectorAll('.chip[data-wp]').forEach(c => c.classList.toggle('active', c.dataset.wp === wp));
+    if (el && el.dataset && el.dataset.wp) el.classList.add('active');
+    safeSet('lm35_wp', wp);
+    if ($('win-settings').classList.contains('open')) renderSettings();
+  };
+  setAccent(safeGet('lm35_accent', '#38bdf8'));
+  updateCustomWpChip();
+  const savedWp = safeGet('lm35_wp', 'abstract');
+  setWallpaper(savedWp, document.querySelector(`.chip[data-wp="${savedWp}"]`));
+  setClockSize(safeGet('lm35_clock_size', 'tall'), document.querySelector(`.chip[data-size="${safeGet('lm35_clock_size', 'tall')}"]`));
+  setClockStyle(safeGet('lm35_clock_style', 'classic'), document.querySelector(`.chip[data-style="${safeGet('lm35_clock_style', 'classic')}"]`));
+  setClockFont(safeGet('lm35_clock_font', 'sans'), document.querySelector(`.chip[data-font="${safeGet('lm35_clock_font', 'sans')}"]`));
+
+  // Pull-Down Control Center
+  window.toggleControlCenter = open => {
+    $('control-center').classList.toggle('open', open);
+    $('shade-backdrop').classList.toggle('open', open);
+    const mini = $('shade-diag-mini'); if (mini) mini.textContent = lastApiDiag;
+  };
+  window.toggleShadeTile = id => {
+    const map = { wifi: 'tog-wifi', bt: 'tog-bt', sound: 'tog-sound', torch: 'tog-torch', aero: 'tog-aero', dnd: 'tog-dnd' };
+    const el = $(map[id]); if (!el) return;
+    el.classList.toggle('on');
+    if (id === 'torch') $('torch-banner').classList.toggle('on', el.classList.contains('on'));
+  };
+  window.toggleQuickTheme = () => { safeSet('lm35_theme', safeGet('lm35_theme', 'dark') === 'light' ? 'dark' : 'light'); applyTheme(); };
+  window.setBrightness = v => {
+    $('bright-val').textContent = v + '%';
+    $('brightness-overlay').style.opacity = ((100 - v)/100)*0.72;
+    const sl = $('shade-bright'); if (sl && Number(sl.value) !== Number(v)) sl.value = v;
+  };
+  let topStartY = 0;
+  $('status-bar').addEventListener('touchstart', e => { topStartY = e.touches[0].clientY; }, { passive: true });
+  $('status-bar').addEventListener('touchend', e => {
+    if (e.changedTouches[0].clientY - topStartY > 36 && $('lock-screen').classList.contains('unlocked')) toggleControlCenter(true);
+  }, { passive: true });
+  let shadeStartY = 0;
+  $('control-center').addEventListener('touchstart', e => { shadeStartY = e.touches[0].clientY; }, { passive: true });
+  $('control-center').addEventListener('touchend', e => { if (e.changedTouches[0].clientY - shadeStartY < -70) toggleControlCenter(false); }, { passive: true });
+
+  // 3-Screen Pager
+  const pager = $('pager'), dots = document.querySelectorAll('#page-dots .dot');
+  pager.scrollLeft = window.innerWidth;
+  pager.addEventListener('scroll', () => {
+    const idx = Math.round(pager.scrollLeft / window.innerWidth);
+    dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+  }, { passive: true });
+
+  // Multi-Tab App Manager
+  function updateTabsBadge() {
+    const b = $('open-tabs-badge');
+    if (b) {
+      b.textContent = String(openTabs.length);
+      b.style.transform = 'scale(1.25)';
+      setTimeout(() => { b.style.transform = 'scale(1)'; }, 180);
+    }
+  }
+  window.openAppTab = function(id) {
+    toggleRecents(false);
+    document.querySelectorAll('.app-window').forEach(w => w.classList.remove('open'));
+    const win = $('win-' + id);
+    if (!win) return;
+    if (!openTabs.includes(id)) openTabs.push(id);
+    activeApp = id;
+    win.classList.add('open');
+    updateTabsBadge();
+    if (id === 'settings') renderSettings();
+    if (id === 'store') renderStore();
+    if (id === 'messenger') renderLcChats($('lc-search').value || '');
+    if (id === 'luna') { updateAiBadge(); renderLunaHistory(); }
+  };
+  window.minimizeApp = function(id) {
+    const win = $('win-' + id); if (win) win.classList.remove('open');
+    if (activeApp === id) activeApp = null;
+  };
+  window.closeAppTab = function(id) {
+    minimizeApp(id);
+    openTabs = openTabs.filter(t => t !== id);
+    updateTabsBadge();
+    renderRecents();
+  };
+  window.closeAllTabs = function() {
+    document.querySelectorAll('.app-window').forEach(w => w.classList.remove('open'));
+    openTabs = [];
+    activeApp = null;
+    updateTabsBadge();
+    toggleRecents(false);
+  };
+  window.goHomeNav = function() {
+    toggleRecents(false);
+    document.querySelectorAll('.app-window').forEach(w => w.classList.remove('open'));
+    activeApp = null;
+    pager.scrollTo({ left: window.innerWidth, behavior: 'smooth' });
+  };
+  window.goBackNav = function() {
+    if ($('recents-overlay').classList.contains('open')) { toggleRecents(false); return; }
+    if (activeApp === 'messenger' && $('lc-chat-view').style.display === 'flex') { closeLcChat(); return; }
+    if (activeApp) { minimizeApp(activeApp); return; }
+    pager.scrollTo({ left: window.innerWidth, behavior: 'smooth' });
+  };
+  function getTabPreview(id) {
+    if (id === 'luna') return lunaHistory.length ? lunaHistory[lunaHistory.length-1].text.slice(0, 58) : 'Готов к диалогу';
+    if (id === 'notes') return (safeGet('lm35_notes', '') || 'Пустая заметка').slice(0, 58);
+    if (id === 'calc') return 'Выражение: ' + calcExpr;
+    if (id === 'terminal') return 'Linux Mobile 3.5 LTS';
+    if (id === 'messenger') {
+      const c = lcChats.find(x => x.id === activeLcChat);
+      return c ? ('Чат: ' + c.name) : (lcChats.length + ' чатов');
+    }
+    if (id === 'store') return 'Каталог приложений';
+    return 'Параметры системы, иконки и обои';
+  }
+  function renderRecents() {
+    const grid = $('recents-grid');
+    if (!openTabs.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:40px 10px;">Нет открытых вкладок</div>`;
+      return;
+    }
+    grid.innerHTML = openTabs.map((id, i) => `
+      <div class="recent-card" style="animation-delay:${i*0.05}s" onclick="openAppTab('${id}')">
+        <div class="recent-card-top">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <div class="os-icon sm" data-app="${id}">${ICON_SVGS[id] || ''}</div>
+            <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(APP_META[id]?.title || id)}</strong>
+          </div>
+          <button class="recent-close" onclick="event.stopPropagation();closeAppTab('${id}')">✕</button>
+        </div>
+        <div class="recent-preview">${escHtml(getTabPreview(id))}</div>
+      </div>`).join('');
+  }
+  window.toggleRecents = function(force) {
+    const el = $('recents-overlay');
+    const open = typeof force === 'boolean' ? force : !el.classList.contains('open');
+    el.classList.toggle('open', open);
+    if (open) renderRecents();
+  };
+
+  // Luna AI 2.0 Aurora Activation Animation
+  let lunaAnimBusy = false;
+  window.launchLunaAI = function(cb) {
+    if (activeApp === 'luna') { if (cb) cb(); return; }
+    if (lunaAnimBusy) return;
+    lunaAnimBusy = true;
+    const veil = $('luna-activation');
+    veil.classList.remove('active');
+    void veil.offsetWidth;
+    veil.classList.add('active');
+    setTimeout(() => {
+      openAppTab('luna');
+      if (cb) cb();
+    }, 760);
+    setTimeout(() => {
+      veil.classList.remove('active');
+      lunaAnimBusy = false;
+    }, 1080);
+  };
+
+  // Новости
+  const feeds = {
+    main: { label: 'LENTA.RU', url: 'https://lenta.ru/rss/top7' },
+    tech: { label: 'HABR', url: 'https://habr.com/ru/rss/news/?fl=ru' },
+    world: { label: 'РИА МИР', url: 'https://ria.ru/export/rss2/world/index.xml' }
+  };
+  function strip(h) { const d = document.createElement('div'); d.innerHTML = h || ''; return (d.textContent || '').trim(); }
+  window.setNewsCat = (cat, el) => {
+    newsCat = cat;
+    if (el) { el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); el.classList.add('active'); }
+    loadNews();
+  };
+  window.loadNews = async function() {
+    const f = feeds[newsCat] || feeds.main;
+    $('news-status').textContent = `Загрузка ${f.label}...`;
+    try {
+      const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.url)}`);
+      const data = await res.json();
+      if (!data.items || !data.items.length) throw new Error('empty');
+      $('news-list').innerHTML = data.items.slice(0, 8).map((it, i) => {
+        const title = escHtml(strip(it.title));
+        const desc = escHtml(strip(it.description));
+        const pub = escHtml(it.pubDate || '');
+        const safeLink = (it.link && /^https?:\/\//i.test(it.link)) ? escHtml(it.link) : '#';
+        return `<a class="card news-card" style="animation-delay:${i*0.05}s" href="${safeLink}" target="_blank" rel="noopener">
+          <span class="news-tag">${f.label}</span>
+          <div style="font-weight:700;margin-bottom:4px;">${title}</div>
+          ${desc ? `<div style="font-size:13px;color:var(--muted);">${desc.slice(0, 140)}${desc.length > 140 ? '…' : ''}</div>` : ''}
+          <div class="news-meta"><span>${pub}</span><span style="color:var(--accent);font-weight:700;">Читать →</span></div>
+        </a>`;
+      }).join('');
+      $('news-status').textContent = `Онлайн • ${f.label}`;
+    } catch {
+      $('news-status').textContent = 'Офлайн-режим';
+      $('news-list').innerHTML = `<div class="card"><span class="news-tag">LINUX MOBILE 3.5</span><div style="font-weight:700;">Лента временно недоступна</div><div style="font-size:13px;color:var(--muted);margin-top:4px;">Проверь интернет и нажми «↻ Обновить».</div></div>`;
+    }
+  };
+  loadNews();
+
+  // Luna AI 2.0 with Gemini-style Thinking Indicator ("Думаю…", "Анализирую…", etc.)
+  const THINK_PHASES = [
+    'Думаю…',
+    'Анализирую…',
+    'Проверяю детали…',
+    'Формулирую ответ…'
+  ];
+
+  function createThinkingBubble(customPhrases) {
+    const phrases = customPhrases || THINK_PHASES;
+    const box = $('ai-messages');
+    const el = document.createElement('div');
+    el.className = 'msg bot thinking';
+    el.innerHTML = `
+      <svg class="think-star" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
+      </svg>
+      <span class="think-text">${phrases[0]}</span>
+      <span class="think-dots"><span></span><span></span><span></span></span>
+    `;
+    box.appendChild(el);
+    box.scrollTop = box.scrollHeight;
+
+    let idx = 0;
+    const textEl = el.querySelector('.think-text');
+    const interval = setInterval(() => {
+      idx = (idx + 1) % phrases.length;
+      if (textEl) {
+        textEl.style.opacity = '0';
+        setTimeout(() => {
+          textEl.textContent = phrases[idx];
+          textEl.style.opacity = '1';
+        }, 160);
+      }
+    }, 1250);
+
+    return {
+      remove() {
+        clearInterval(interval);
+        if (el.parentNode) {
+          el.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
+          el.style.opacity = '0';
+          el.style.transform = 'scale(0.95)';
+          setTimeout(() => { if (el.parentNode) el.remove(); }, 180);
+        }
+      }
+    };
+  }
+
+  function getAiConfig() {
+    return {
+      mode: safeGet('lm35_ai_mode', 'hybrid'),
+      provider: safeGet('lm35_ai_provider', 'openrouter'),
+      apiKey: safeGet('lm35_ai_key', '').trim(),
+      model: safeGet('lm35_ai_model', 'openrouter/free').trim()
+    };
+  }
+  function updateAiBadge() {
+    const cfg = getAiConfig();
+    const onlineReady = cfg.mode !== 'offline' && cfg.apiKey.length > 6;
+    $('ai-mode-badge').textContent = onlineReady ? `Гибрид • Онлайн (${cfg.provider})` : 'Гибрид • Офлайн Lumen';
+  }
+  updateAiBadge();
+
+  function renderLunaHistory() {
+    const box = $('ai-messages');
+    box.innerHTML = '';
+    if (!lunaHistory.length) {
+      appendAiMsg(`Привет${userName ? ', ' + userName : ''}! Я Luna AI 2.0. Офлайн-ядро Lumen всегда рядом, а онлайн-режим работает с таймаутом 30с.`, 'bot', false);
+      return;
+    }
+    lunaHistory.forEach(m => {
+      const div = document.createElement('div');
+      div.className = 'msg ' + m.who;
+      div.textContent = m.text;
+      box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+  window.appendAiMsg = (text, who = 'bot', persist = true) => {
+    const div = document.createElement('div');
+    div.className = 'msg ' + who;
+    div.textContent = text;
+    $('ai-messages').appendChild(div);
+    $('ai-messages').scrollTop = $('ai-messages').scrollHeight;
+    if (persist) {
+      lunaHistory.push({ text, who });
+      if (lunaHistory.length > 60) lunaHistory = lunaHistory.slice(-60);
+      safeSet('lm35_luna_hist', JSON.stringify(lunaHistory));
+    }
+  };
+  window.clearLunaChat = () => {
+    lunaHistory = [];
+    safeSet('lm35_luna_hist', '[]');
+    renderLunaHistory();
+  };
+  window.sendQuick = t => { $('ai-input').value = t; handleAiSubmit({ preventDefault(){} }); };
+
+  function offlineWeather(raw) {
+    let c = raw.toLowerCase().replace(/[?!.,]/g, '').trim();
+    c = cityAlias[c] || c;
+    const temp = localWeather[c] ?? -3;
+    const title = c.charAt(0).toUpperCase() + c.slice(1);
+    const tempStr = (temp > 0 ? '+' : '') + temp + '°';
+    $('home-temp').textContent = tempStr;
+    $('home-city').textContent = title;
+    safeSet('lm35_city', title);
+    safeSet('lm35_temp', tempStr);
+    return `Офлайн-сводка (${title}): ${tempStr}C, облачно с прояснениями.`;
+  }
+  function offlineMath(txt) {
+    const s = txt.toLowerCase().replace(/,/g, '.').replace(/×/g, '*').replace(/÷/g, '/');
+    const clean = s.replace(/[^0-9+\-*/().]/g, '');
+    if (/[0-9]/.test(clean) && /[+\-*/]/.test(clean)) {
+      try {
+        const val = Function('"use strict";return (' + clean + ')')();
+        if (Number.isFinite(val)) return `Lumen: ${parseFloat(val.toFixed(6))}`;
+      } catch {}
+    }
+    return null;
+  }
+  function setDiag(text) {
+    lastApiDiag = text;
+    safeSet('lm35_last_diag', text);
+    const box = $('ai-diag-box'); if (box) box.textContent = text;
+  }
+  function sleepMs(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function fetchGeminiModel(modelName, prompt, apiKey, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const cleanModel = modelName.replace(/^models\//, '');
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        signal: controller.signal
+      });
+      const rawText = await res.text();
+      if (!res.ok) {
+        let apiMsg = rawText.slice(0, 200);
+        try { apiMsg = JSON.parse(rawText)?.error?.message || apiMsg; } catch {}
+        const err = new Error(`Gemini HTTP ${res.status}: ${apiMsg}`);
+        err.status = res.status;
+        throw err;
+      }
+      return JSON.parse(rawText)?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } finally { clearTimeout(timer); }
+  }
+
+  async function callOnlineAi(prompt, cfg, timeoutMs = 30000) {
+    if (cfg.provider === 'gemini') {
+      const primary = (cfg.model || 'gemini-2.5-flash').replace(/^models\//, '');
+      const candidates = [primary, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter((v,i,a)=>v&&a.indexOf(v)===i);
+      let lastErr = null;
+      for (const m of candidates) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const out = await fetchGeminiModel(m, prompt, cfg.apiKey, timeoutMs);
+            if (out) return out;
+          } catch (err) {
+            lastErr = err;
+            if (!(err?.name === 'AbortError' || err?.status === 503 || err?.status === 429)) break;
+            if (attempt === 0) await sleepMs(700);
+          }
+        }
+      }
+      throw lastErr || new Error('Gemini request failed');
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + cfg.apiKey,
+          'HTTP-Referer': location.origin || 'https://github.com',
+          'X-Title': 'Linux Mobile 3.5'
+        },
+        body: JSON.stringify({ model: cfg.model || 'openrouter/free', messages: [{ role: 'user', content: prompt }] }),
+        signal: controller.signal
+      });
+      const rawText = await res.text();
+      if (!res.ok) {
+        let apiMsg = rawText.slice(0, 200);
+        try { apiMsg = JSON.parse(rawText)?.error?.message || apiMsg; } catch {}
+        throw new Error(`OpenRouter HTTP ${res.status}: ${apiMsg}`);
+      }
+      return JSON.parse(rawText)?.choices?.[0]?.message?.content || '';
+    } finally { clearTimeout(timer); }
+  }
+
+  window.handleAiSubmit = async function(e) {
+    e.preventDefault();
+    const raw = $('ai-input').value.trim();
+    if (!raw) return;
+    $('ai-input').value = '';
+    appendAiMsg(raw, 'user');
+    const t = raw.toLowerCase();
+
+    if (waitingCity) {
+      waitingCity = false;
+      const th = createThinkingBubble(['Ищу погоду…', 'Анализирую…']);
+      await sleepMs(650);
+      th.remove();
+      await sleepMs(160);
+      appendAiMsg(offlineWeather(raw));
+      return;
+    }
+    const nameM = raw.match(/меня зовут\s+([а-яa-zё-]+)/i);
+    if (nameM) {
+      userName = nameM[1]; safeSet('lm35_name', userName);
+      appendAiMsg(`Запомнил: ${userName}.`);
+      return;
+    }
+    if (t.includes('открой')) {
+      if (t.includes('linuchat') || t.includes('мессендж') || t.includes('чат')) { openAppTab('messenger'); return; }
+      if (t.includes('терминал')) { openAppTab('terminal'); return; }
+      if (t.includes('настройк')) { openAppTab('settings'); return; }
+      if (t.includes('калькулят')) { openAppTab('calc'); return; }
+      if (t.includes('заметк')) { openAppTab('notes'); return; }
+      if (t.includes('linustore') || t.includes('магазин')) { openAppTab('store'); return; }
+    }
+    if (t.includes('обои')) {
+      const map = { 'аврор': 'aurora', 'закат': 'sunset', 'ночь': 'midnight', 'кибер': 'cyber', 'волн': 'waves', 'кристалл': 'crystal', 'абстракц': 'abstract' };
+      for (const [k, v] of Object.entries(map)) {
+        if (t.includes(k)) { setWallpaper(v); appendAiMsg(`Обои изменены на «${k}».`); return; }
+      }
+    }
+    if (t.includes('погод')) {
+      const m = raw.match(/погод[а-я]*\s+(?:в|во)?\s*([а-яa-zё\- ]+)/i);
+      if (!m || !m[1].trim()) { waitingCity = true; appendAiMsg('Напиши город для офлайн-сводки.'); return; }
+      const th = createThinkingBubble(['Думаю…', 'Проверяю погоду…']);
+      await sleepMs(750);
+      th.remove();
+      await sleepMs(160);
+      appendAiMsg(offlineWeather(m[1].trim()));
+      return;
+    }
+    const math = offlineMath(raw);
+    if (math) {
+      const th = createThinkingBubble(['Вычисляю…', 'Анализирую пример…']);
+      await sleepMs(520);
+      th.remove();
+      await sleepMs(150);
+      appendAiMsg(math);
+      return;
+    }
+
+    const cfg = getAiConfig();
+    if (cfg.mode !== 'offline' && cfg.apiKey.length > 6) {
+      $('ai-mode-badge').textContent = `Онлайн (${cfg.provider}) • думаю...`;
+      const thinker = createThinkingBubble();
+      try {
+        const reply = await callOnlineAi(raw, cfg, 30000);
+        thinker.remove();
+        await sleepMs(170);
+        updateAiBadge();
+        if (reply) {
+          setDiag(`OK (${cfg.provider} / ${cfg.model || 'default'})`);
+          appendAiMsg(reply);
+          return;
+        }
+        throw new Error('Пустой ответ от модели');
+      } catch (err) {
+        thinker.remove();
+        await sleepMs(170);
+        updateAiBadge();
+        const msg = (err && err.name === 'AbortError') ? 'Таймаут 30с (сеть/VPN)' : (err?.message || 'Ошибка сети');
+        setDiag('ERR: ' + msg);
+        appendAiMsg(`Онлайн недоступен (${msg}) — отвечаю через Lumen`, 'note');
+      }
+    }
+
+    const localThinker = createThinkingBubble(['Думаю…', 'Анализирую…']);
+    await sleepMs(900);
+    localThinker.remove();
+    await sleepMs(170);
+
+    if (t.includes('анекдот')) { appendAiMsg('Почему Linux не боится обновлений? Потому что у него есть бэкап и терминал.'); return; }
+    appendAiMsg('Локальный Lumen на связи. Могу посчитать пример, сменить обои, открыть приложение, дать офлайн-погоду или проверить API в Настройках.');
+  };
+
+  // LinuChat Built-in Messenger
+  const DEFAULT_LC_CHATS = [
+    { id: 'saved', name: 'Избранное', avatar: '⭐', color: '#0ea5e9', unread: 0, msgs: [{ from: 'me', text: 'Не забыть затестить Luna AI 2.0 и обои!', time: '21:10' }] },
+    { id: 'news', name: 'Linux Mobile Новости', avatar: '🐧', color: '#6366f1', unread: 1, msgs: [{ from: 'them', text: 'Вышло обновление Linux Mobile 3.5! Плавные анимации, свои обои и статус «Думаю…» у Luna AI 2.0.', time: '20:42' }] },
+    { id: 'lumen', name: 'Lumen Бот', avatar: '✨', color: '#8b5cf6', unread: 0, msgs: [{ from: 'them', text: 'Привет! Я офлайн-бот Lumen прямо в LinuChat. Напиши что-нибудь!', time: '19:15' }] },
+    { id: 'alex', name: 'Алекс', avatar: 'А', color: '#10b981', unread: 2, msgs: [{ from: 'them', text: 'О, круто обновил интерфейс!', time: '18:30' }, { from: 'them', text: 'Как тебе новые плавные анимации?', time: '18:31' }] },
+    { id: 'design', name: 'Дизайн Чат', avatar: 'Д', color: '#f97316', unread: 0, msgs: [{ from: 'them', text: 'Свои обои на экране блокировки выглядят топ 🔥', time: '16:05' }] }
+  ];
+  let lcChats = [];
+  try { lcChats = JSON.parse(safeGet('lm35_lc_chats', 'null')) || DEFAULT_LC_CHATS; } catch { lcChats = DEFAULT_LC_CHATS; }
+  let activeLcChat = null;
+  function saveLc() { safeSet('lm35_lc_chats', JSON.stringify(lcChats)); }
+  function nowTime() { const d = new Date(); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
+
+  window.renderLcChats = function(q = '') {
+    const s = q.toLowerCase();
+    const list = lcChats.filter(c => c.name.toLowerCase().includes(s));
+    $('lc-chats-container').innerHTML = list.map((c, i) => {
+      const last = c.msgs[c.msgs.length - 1];
+      return `<div class="lc-chat-row" style="animation-delay:${i*0.04}s" onclick="openLcChat('${c.id}')">
+        <div class="lc-avatar" style="background:${c.color}">${escHtml(c.avatar)}</div>
+        <div class="lc-meta">
+          <div class="lc-top">
+            <span class="lc-name">${escHtml(c.name)}</span>
+            <span class="lc-time">${escHtml(last ? last.time : '')}</span>
+          </div>
+          <div class="lc-last">${escHtml(last ? last.text : 'Нет сообщений')}</div>
+        </div>
+        ${c.unread ? `<span class="lc-unread">${c.unread}</span>` : ''}
+      </div>`;
+    }).join('');
+  };
+  window.openLcChat = function(id) {
+    const chat = lcChats.find(c => c.id === id); if (!chat) return;
+    activeLcChat = id;
+    chat.unread = 0; saveLc();
+    $('lc-list-view').style.display = 'none';
+    $('lc-chat-view').style.display = 'flex';
+    $('lc-back-btn').style.display = 'grid';
+    $('lc-head-icon').style.display = 'none';
+    $('lc-head-title').textContent = chat.name;
+    $('lc-head-sub').textContent = id === 'saved' ? 'Личные заметки' : 'В сети';
+    renderLcMessages();
+  };
+  window.closeLcChat = function() {
+    activeLcChat = null;
+    $('lc-chat-view').style.display = 'none';
+    $('lc-list-view').style.display = 'flex';
+    $('lc-back-btn').style.display = 'none';
+    $('lc-head-icon').style.display = 'grid';
+    $('lc-head-title').textContent = 'LinuChat';
+    $('lc-head-sub').textContent = 'В сети • Встроенный чат';
+    renderLcChats($('lc-search').value || '');
+  };
+  function renderLcMessages() {
+    const chat = lcChats.find(c => c.id === activeLcChat); if (!chat) return;
+    const box = $('lc-messages');
+    box.innerHTML = chat.msgs.map(m => `
+      <div class="msg ${m.from === 'me' ? 'user' : 'bot'}">
+        ${escHtml(m.text)}
+        <span class="msg-time">${escHtml(m.time)} ${m.from === 'me' ? '✓✓' : ''}</span>
+      </div>`).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+  window.appendLcEmoji = em => { const inp = $('lc-input'); inp.value += em; inp.focus(); };
+  window.sendLcMessage = function(e) {
+    e.preventDefault();
+    const txt = $('lc-input').value.trim(); if (!txt || !activeLcChat) return;
+    $('lc-input').value = '';
+    const chat = lcChats.find(c => c.id === activeLcChat); if (!chat) return;
+    chat.msgs.push({ from: 'me', text: txt, time: nowTime() });
+    saveLc();
+    renderLcMessages();
+    if (chat.id !== 'saved') {
+      $('lc-head-sub').textContent = 'печатает...';
+      setTimeout(() => {
+        const reply = chat.id === 'lumen'
+          ? 'Lumen на связи! Всё работает локально и плавно.'
+          : (chat.id === 'alex' ? 'Принято! Выглядит очень плавно 👍' : 'Спасибо за сообщение!');
+        chat.msgs.push({ from: 'them', text: reply, time: nowTime() });
+        saveLc();
+        if (activeLcChat === chat.id) {
+          $('lc-head-sub').textContent = 'В сети';
+          renderLcMessages();
+        }
+      }, 950);
+    }
+  };
+
+  // App Search & Settings
+  window.filterApps = q => {
+    const s = q.toLowerCase();
+    document.querySelectorAll('#app-grid .app-item').forEach(el => { el.style.display = el.dataset.name.includes(s) ? '' : 'none'; });
+  };
+  window.toggleLangSetting = () => { lang = lang === 'ru' ? 'en' : 'ru'; safeSet('lm35_lang', lang); applyLanguage(); renderSettings(); };
+  window.toggleThemeSetting = () => { safeSet('lm35_theme', safeGet('lm35_theme', 'dark') === 'light' ? 'dark' : 'light'); applyTheme(); renderSettings(); };
+  window.toggleFabSetting = () => { safeSet('lm35_fab', safeGet('lm35_fab', '1') === '1' ? '0' : '1'); applyFab(); renderSettings(); };
+  window.setGlassBlur = v => { safeSet('lm35_blur', v); document.documentElement.style.setProperty('--glass-blur', v + 'px'); };
+  window.saveNotes = val => safeSet('lm35_notes', val);
+
+  function renderSettings() {
+    const cfg = getAiConfig();
+    const isLight = safeGet('lm35_theme', 'dark') === 'light';
+    const showFab = safeGet('lm35_fab', '1') === '1';
+    const iconMode = safeGet('lm35_icon_mode', 'colorful');
+    const iconShape = safeGet('lm35_icon_shape', 'squircle');
+    const accent = safeGet('lm35_accent', '#38bdf8').toLowerCase();
+    const blur = safeGet('lm35_blur', '20');
+    const curWp = safeGet('lm35_wp', 'abstract');
+    const customWpData = safeGet('lm35_custom_wp', '');
+    const thumbStyle = (curWp === 'custom' && customWpData)
+      ? `background-image:url('${customWpData}');`
+      : '';
+    const thumbClass = (curWp === 'custom' && customWpData) ? '' : `wp-${curWp}`;
+    $('body-settings').innerHTML = `
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="font-size:36px;">🐧</div>
+          <div>
+            <div style="font-weight:800;font-size:16px;">Linux Mobile 3.5</div>
+            <div style="font-size:12px;color:var(--muted);">Smooth Motion • Custom Wallpapers • Luna AI 2.0</div>
+          </div>
+        </div>
+        <div class="specs-grid">
+          <div class="spec-box"><strong>Kernel</strong><br>WebShell 3.5</div>
+          <div class="spec-box"><strong>AI Core</strong><br>Luna AI 2.0 (30s)</div>
+          <div class="spec-box"><strong>Messenger</strong><br>LinuChat</div>
+          <div class="spec-box"><strong>Storage</strong><br>localStorage</div>
+        </div>
+      </div>
+
+      <div id="wp-custom-card" class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-weight:800;font-size:15px;">🖼️ Обои экрана</div>
+        <div class="wp-preview-thumb ${thumbClass}" style="${thumbStyle}">
+          <span>${curWp === 'custom' ? 'Моё фото' : ('Стиль: ' + curWp)}</span>
+          <span style="opacity:.85;">Linux Mobile</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="triggerCustomWallpaper()">Загрузить свои обои</button>
+          ${customWpData ? `<button class="btn-secondary" onclick="removeCustomWallpaper()">Удалить фото</button>` : ''}
+        </div>
+        <div class="lock-row">
+          ${customWpData ? `<div class="chip ${curWp==='custom'?'active':''}" onclick="setWallpaper('custom', this)">Моё фото</div>` : ''}
+          <div class="chip ${curWp==='abstract'?'active':''}" onclick="setWallpaper('abstract', this)">Абстракция</div>
+          <div class="chip ${curWp==='waves'?'active':''}" onclick="setWallpaper('waves', this)">Волны</div>
+          <div class="chip ${curWp==='crystal'?'active':''}" onclick="setWallpaper('crystal', this)">Кристалл</div>
+          <div class="chip ${curWp==='midnight'?'active':''}" onclick="setWallpaper('midnight', this)">Ночь</div>
+          <div class="chip ${curWp==='aurora'?'active':''}" onclick="setWallpaper('aurora', this)">Аврора</div>
+          <div class="chip ${curWp==='sunset'?'active':''}" onclick="setWallpaper('sunset', this)">Закат</div>
+          <div class="chip ${curWp==='cyber'?'active':''}" onclick="setWallpaper('cyber', this)">Кибер</div>
+        </div>
+      </div>
+
+      <div id="icon-custom-card" class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-weight:800;font-size:15px;">🎨 Иконки (стиль оболочки)</div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Цветовой режим</div>
+          <div class="lock-row">
+            <div class="chip ${iconMode==='colorful'?'active':''}" onclick="setIconMode('colorful')">Цветные</div>
+            <div class="chip ${iconMode==='themed'?'active':''}" onclick="setIconMode('themed')">Монохром</div>
+            <div class="chip ${iconMode==='dark'?'active':''}" onclick="setIconMode('dark')">Тёмное стекло</div>
+            <div class="chip ${iconMode==='light'?'active':''}" onclick="setIconMode('light')">Светлое стекло</div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Форма иконок</div>
+          <div class="lock-row">
+            <div class="chip ${iconShape==='squircle'?'active':''}" onclick="setIconShape('squircle')">Сквиркл</div>
+            <div class="chip ${iconShape==='circle'?'active':''}" onclick="setIconShape('circle')">Круг</div>
+            <div class="chip ${iconShape==='rounded'?'active':''}" onclick="setIconShape('rounded')">Квадрат</div>
+            <div class="chip ${iconShape==='leaf'?'active':''}" onclick="setIconShape('leaf')">Капля</div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Цвет акцента</div>
+          <div class="lock-row">
+            <div class="color-dot ${accent==='#38bdf8'?'selected':''}" data-accent="#38bdf8" style="background:#38bdf8" onclick="setAccent('#38bdf8')"></div>
+            <div class="color-dot ${accent==='#a855f7'?'selected':''}" data-accent="#a855f7" style="background:#a855f7" onclick="setAccent('#a855f7')"></div>
+            <div class="color-dot ${accent==='#22c55e'?'selected':''}" data-accent="#22c55e" style="background:#22c55e" onclick="setAccent('#22c55e')"></div>
+            <div class="color-dot ${accent==='#f97316'?'selected':''}" data-accent="#f97316" style="background:#f97316" onclick="setAccent('#f97316')"></div>
+            <div class="color-dot ${accent==='#f43f5e'?'selected':''}" data-accent="#f43f5e" style="background:#f43f5e" onclick="setAccent('#f43f5e')"></div>
+            <div class="color-dot ${accent==='#eab308'?'selected':''}" data-accent="#eab308" style="background:#eab308" onclick="setAccent('#eab308')"></div>
+            <div class="color-dot ${accent==='#e2e8f0'?'selected':''}" data-accent="#e2e8f0" style="background:#e2e8f0" onclick="setAccent('#e2e8f0')"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="setting-row">
+          <div><div style="font-weight:700;">Язык / Language</div><div style="font-size:12px;color:var(--muted);">Русский / English</div></div>
+          <button class="chip" onclick="toggleLangSetting()">${lang.toUpperCase()}</button>
+        </div>
+        <div class="setting-row">
+          <div><div style="font-weight:700;">Светлая тема</div></div>
+          <div class="switch ${isLight ? 'on' : ''}" onclick="toggleThemeSetting()"></div>
+        </div>
+        <div class="setting-row">
+          <div><div style="font-weight:700;">Размытие стекла</div></div>
+          <input type="range" min="4" max="28" value="${blur}" style="width:120px;accent-color:var(--accent);" oninput="setGlassBlur(this.value)">
+        </div>
+        <div class="setting-row" style="border-bottom:none;">
+          <div><div style="font-weight:700;">Кнопка Luna AI</div></div>
+          <div class="switch ${showFab ? 'on' : ''}" onclick="toggleFabSetting()"></div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="font-weight:800;">Luna AI 2.0 (Гибрид • 30с таймаут)</div>
+        <select id="ai-prov" class="field-select" onchange="syncModelHint()">
+          <option value="openrouter" ${cfg.provider==='openrouter'?'selected':''}>OpenRouter</option>
+          <option value="gemini" ${cfg.provider==='gemini'?'selected':''}>Gemini API</option>
+        </select>
+        <input id="ai-model" class="field-input" placeholder="Модель" value="${escHtml(cfg.model)}">
+        <input id="ai-key" class="field-input" type="password" placeholder="API key (localStorage only)" value="${escHtml(cfg.apiKey)}">
+        <div class="btn-row">
+          <button class="btn-primary" onclick="saveAiConfig()">Сохранить</button>
+          <button class="btn-secondary" onclick="testAiApi()">Тест API</button>
+        </div>
+        <div id="ai-diag-box" class="diag-box">${escHtml(lastApiDiag)}</div>
+      </div>
+
+      <button class="btn-danger" onclick="minimizeApp('settings');runBoot();">Перезагрузить систему</button>`;
+  }
+
+  function renderStore() {
+    const items = [
+      { id: 'luna', name: 'Luna AI 2.0', desc: 'Гибридный ИИ с ядром Lumen и анимацией' },
+      { id: 'messenger', name: 'LinuChat', desc: 'Встроенный чат с каналами и ботом' },
+      { id: 'terminal', name: 'Терминал', desc: 'Консоль Linux Mobile 3.5' },
+      { id: 'calc', name: 'Калькулятор', desc: 'Быстрые вычисления' },
+      { id: 'notes', name: 'Заметки', desc: 'Автосохранение локально' }
+    ];
+    $('body-store').innerHTML = items.map(it => `
+      <div class="card" style="display:flex;align-items:center;gap:12px;">
+        <div class="os-icon" data-app="${it.id}">${ICON_SVGS[it.id]}</div>
+        <div style="flex:1;">
+          <div style="font-weight:800;">${it.name}</div>
+          <div style="font-size:12px;color:var(--muted);">${it.desc}</div>
+        </div>
+        <button class="chip active" onclick="openAppTab('${it.id}')">Открыть</button>
+      </div>`).join('');
+  }
+
+  window.syncModelHint = function() {
+    const prov = $('ai-prov')?.value, inp = $('ai-model'); if (!inp) return;
+    if (prov === 'gemini' && inp.value.includes('openrouter')) inp.value = 'gemini-2.5-flash';
+    if (prov === 'openrouter' && inp.value.startsWith('gemini')) inp.value = 'openrouter/free';
+  };
+  window.saveAiConfig = function() {
+    const key = $('ai-key').value.trim(), model = $('ai-model').value.trim(), prov = $('ai-prov').value;
+    safeSet('lm35_ai_provider', prov); safeSet('lm35_ai_model', model); safeSet('lm35_ai_key', key);
+    safeSet('lm35_ai_mode', key ? 'hybrid' : 'offline');
+    updateAiBadge();
+    setDiag(`Сохранено: ${prov} / ${model || 'default'}, ключ ${key ? 'задан' : 'пуст'}`);
+    launchLunaAI();
+  };
+  window.testAiApi = async function() {
+    const cfg = { mode: 'hybrid', provider: $('ai-prov').value, model: $('ai-model').value.trim(), apiKey: $('ai-key').value.trim() };
+    if (!cfg.apiKey) { setDiag('ERR: ключ пуст'); return; }
+    setDiag('Тестирую запрос (до 30с)...');
+    try {
+      const reply = await callOnlineAi('Ответь одним словом: OK', cfg, 30000);
+      setDiag('OK: ' + (reply || 'пустой текст').slice(0, 120));
+    } catch (err) {
+      const msg = (err && err.name === 'AbortError') ? 'Таймаут 30с (сеть/VPN не ответил)' : (err?.message || 'Unknown error');
+      setDiag('ERR: ' + msg);
+    }
+  };
+
+  // Terminal
+  window.runTerm = function(e) {
+    e.preventDefault();
+    const cmd = $('term-in').value.trim(); $('term-in').value = '';
+    if (!cmd) return;
+    const out = $('term-out');
+    out.textContent += `\n$ ${cmd}\n`;
+    if (cmd === 'help') out.textContent += 'help, uname, neofetch, diag, apps, clear\n';
+    else if (cmd === 'uname') out.textContent += 'Linux Mobile 3.5 aarch64\n';
+    else if (cmd === 'neofetch') out.textContent += 'OS: Linux Mobile 3.5\nShell: WebShell 3.5\nAI: Luna AI 2.0 + Lumen\nChat: LinuChat\nTabs: ' + openTabs.length + ' open\n';
+    else if (cmd === 'diag') out.textContent += lastApiDiag + '\n';
+    else if (cmd === 'apps') out.textContent += 'luna, linuchat, settings, store, terminal, calc, notes\n';
+    else if (cmd === 'clear') out.textContent = '';
+    else out.textContent += 'Unknown command\n';
+    out.scrollTop = out.scrollHeight;
+  };
+
+  // Calculator
+  $('calc-disp').textContent = calcExpr;
+  $('calc-grid').innerHTML = ['C','(',')','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','=','⌫']
+    .map(k => `<button class="calc-btn ${'/+-*='.includes(k)?'op':''}" onclick="calcPress('${k}')">${k}</button>`).join('');
+  window.calcPress = function(k) {
+    if (k === 'C') calcExpr = '0';
+    else if (k === '⌫') calcExpr = calcExpr.length > 1 ? calcExpr.slice(0,-1) : '0';
+    else if (k === '=') {
+      try {
+        const sanitized = calcExpr.replace(/[^0-9+\-*/().]/g, '');
+        const v = Function('"use strict";return (' + sanitized + ')')();
+        calcExpr = Number.isFinite(v) ? String(parseFloat(v.toFixed(8))) : 'Err';
+      } catch { calcExpr = 'Err'; }
+    } else calcExpr = (calcExpr === '0' || calcExpr === 'Err') ? k : calcExpr + k;
+    $('calc-disp').textContent = calcExpr;
+    safeSet('lm35_calc', calcExpr);
+  };
+
+  // Restore notes
+  $('notes-area').value = safeGet('lm35_notes', '');
+})();
+</script>
+</body>
+</html>
