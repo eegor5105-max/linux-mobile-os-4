@@ -1,19 +1,29 @@
 import 'dotenv/config';
-import express, { Request, Response } from 'express';
+import express, { type Request, type Response } from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-});
+type GeminiClient = import('@google/genai').GoogleGenAI;
+let cachedAi: GeminiClient | null = null;
+async function getGeminiClient(): Promise<GeminiClient | null> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  if (!cachedAi) {
+    const { GoogleGenAI } = await import('@google/genai');
+    cachedAi = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+  }
+  return cachedAi;
+}
 
 interface ChatTurn {
   role: 'user' | 'assistant';
@@ -119,7 +129,13 @@ async function createServer() {
   });
 
   app.get('/api/download/html', (_req: Request, res: Response) => {
-    const filePath = path.resolve(__dirname, 'public', 'linux-mobile-os-4.0.html');
+    const publicPath = path.resolve(__dirname, 'public', 'linux-mobile-os-4.0.html');
+    const distPath = path.resolve(__dirname, 'dist', 'linux-mobile-os-4.0.html');
+    const filePath = fs.existsSync(publicPath) ? publicPath : distPath;
+    if (!fs.existsSync(filePath)) {
+      res.status(404).json({ error: 'Standalone HTML build not found' });
+      return;
+    }
     res.download(filePath, 'linux-mobile-os-4.0.html', (err) => {
       if (err && !res.headersSent) {
         res.status(404).json({ error: 'Standalone HTML build not found' });
@@ -135,7 +151,8 @@ async function createServer() {
       return;
     }
 
-    if (!process.env.GEMINI_API_KEY) {
+    const ai = await getGeminiClient();
+    if (!ai) {
       res.status(503).json({
         error: 'GEMINI_API_KEY не задан. Настройте ключ в панели Settings > Secrets.',
         code: 'MISSING_KEY',
@@ -266,24 +283,50 @@ async function createServer() {
     }
   });
 
-  if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
+  const distDir = path.resolve(__dirname, 'dist');
+  const distIndex = path.join(distDir, 'index.html');
+
+  const mountStaticDist = () => {
     app.use(express.static(distDir));
     app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+      if (fs.existsSync(distIndex)) {
+        res.sendFile(distIndex);
+      } else {
+        res.status(404).send('Build output (dist/index.html) not found.');
+      }
     });
+  };
+
+  if (!isProd) {
+    try {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } catch (err) {
+      console.warn('Vite dev middleware unavailable, falling back to static dist:', err);
+      mountStaticDist();
+    }
+  } else {
+    mountStaticDist();
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Linux Mobile OS 4.0 server listening on http://localhost:${PORT}`);
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Linux Mobile OS 4.0 server listening on http://0.0.0.0:${PORT}`);
   });
+
+  server.on('error', (err) => {
+    console.error('Server listen error:', err);
+    process.exit(1);
+  });
+
+  const shutdown = () => {
+    server.close(() => process.exit(0));
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
 createServer().catch((err) => {
